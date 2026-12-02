@@ -15,6 +15,36 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * Teto do `endpoint`. Os endpoints reais (FCM, Mozilla, Apple) ficam bem abaixo
+ * de 500; o que passa disso não é inscrição de navegador.
+ */
+const MAX_ENDPOINT = 500;
+
+/**
+ * O `endpoint` é uma URL do serviço de push do navegador, e chega como texto
+ * livre de uma sessão qualquer. Sem esta porta, qualquer usuário logado gravava
+ * string arbitrária, de qualquer tamanho, na tabela — e o mesmo texto ia depois
+ * para o `web-push` como destino.
+ *
+ * CONFERE "É UMA URL HTTPS", E NÃO O HOST. Uma lista de hosts permitidos
+ * (fcm.googleapis.com, *.push.services.mozilla.com, web.push.apple.com…) seria
+ * mais estreita e é justamente por isso que fica de fora: o dia em que um
+ * navegador estrear um host novo é o dia em que o push para de funcionar para
+ * quem usa aquele navegador, calado, e ninguém liga o sintoma a este arquivo.
+ * Errar para o lado largo custa uma linha de lixo na tabela; para o estreito,
+ * custa a notificação de uma vendedora real.
+ */
+function endpointInvalido(endpoint: string): boolean {
+  if (endpoint.length > MAX_ENDPOINT) return true;
+  try {
+    return new URL(endpoint).protocol !== "https:";
+  } catch {
+    // Não é URL absoluta.
+    return true;
+  }
+}
+
 export async function POST(req: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Nao autenticado" }, { status: 401 });
@@ -36,6 +66,9 @@ export async function POST(req: Request): Promise<Response> {
 
   if (!endpoint || !p256dh || !auth) {
     return NextResponse.json({ error: "Inscricao incompleta" }, { status: 400 });
+  }
+  if (endpointInvalido(endpoint)) {
+    return NextResponse.json({ error: "Endpoint de push invalido" }, { status: 400 });
   }
 
   try {
@@ -66,6 +99,10 @@ export async function DELETE(req: Request): Promise<Response> {
   }
 
   if (!endpoint) return NextResponse.json({ error: "endpoint ausente" }, { status: 400 });
+  // Mesma porta na remoção: não há motivo para levar texto arbitrário ao `where`.
+  if (endpointInvalido(endpoint)) {
+    return NextResponse.json({ error: "Endpoint de push invalido" }, { status: 400 });
+  }
 
   try {
     // Só remove se for do próprio usuário (evita apagar device de outro).

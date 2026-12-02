@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -15,6 +15,27 @@ export const dynamic = "force-dynamic";
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? "./uploads";
 // Raiz absoluta canônica, para barrar path traversal (../).
 const ROOT = path.resolve(UPLOAD_DIR);
+
+/**
+ * A raiz dos uploads com os links simbólicos JÁ RESOLVIDOS, resolvida uma vez.
+ *
+ * Existe porque `ROOT` acima é `path.resolve`, que resolve TEXTO. A conferência
+ * de symlink lá embaixo compara o caminho REAL do arquivo, e os dois lados têm
+ * de estar na mesma forma: se `UPLOAD_DIR` for ele mesmo um link (bind mount de
+ * volume, que é como o EasyPanel monta), o caminho real do arquivo não começa
+ * pelo texto de `ROOT` e a rota recusaria TODO arquivo — comprovante, nota
+ * fiscal e comprovante de entrega, todos 404. Uma trava de segurança que
+ * derruba a leitura inteira não é trava, é interrupção.
+ *
+ * Memoizada no mesmo espírito de `getAuthSecret`: é I/O, não muda em runtime, e
+ * esta rota é chamada uma vez por imagem de cada ficha aberta.
+ */
+let raizReal: string | null = null;
+async function raizCanonica(): Promise<string> {
+  if (raizReal) return raizReal;
+  raizReal = await realpath(ROOT);
+  return raizReal;
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".webp": "image/webp",
@@ -82,7 +103,25 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ path: st
     if (!info.isFile()) {
       return new NextResponse("Não encontrado.", { status: 404 });
     }
-    const data = await readFile(absolute);
+    // CANONICALIZAÇÃO DE VERDADE, e não comparação de texto. O passo (2) acima
+    // confere o `path.resolve`, que resolve TEXTO; `stat` e `readFile` SEGUEM
+    // link simbólico. Um link dentro de UPLOAD_DIR apontando para fora dela
+    // entregaria o arquivo de fora — e esta rota serve comprovante de pagamento,
+    // nota fiscal e comprovante de entrega.
+    //
+    // Nada no app cria symlink, então isto é defesa em profundidade, pelo mesmo
+    // motivo que /api/lp dá: o dia em que o volume de uploads deixar de ser só
+    // do app (backup restaurado, bind mount de terceiro) é um dia em que
+    // ninguém revisa esta rota.
+    //
+    // 404 e não 400: para quem não tem acesso, a existência do arquivo não é
+    // informação.
+    const raiz = await raizCanonica();
+    const real = await realpath(absolute);
+    if (real !== raiz && !real.startsWith(raiz + path.sep)) {
+      return new NextResponse("Não encontrado.", { status: 404 });
+    }
+    const data = await readFile(real);
     return new NextResponse(data, {
       status: 200,
       headers: {
