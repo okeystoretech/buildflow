@@ -7,7 +7,7 @@
  *
  * IMPORTANTE (build): a validação é PREGUIÇOSA (só na 1ª utilização), não no
  * import. Assim o `next build` — que executa código de módulo ao coletar
- * páginas/middleware — nunca quebra por causa de env de runtime ausente.
+ * páginas/proxy — nunca quebra por causa de env de runtime ausente.
  */
 
 let cached: Uint8Array | null = null;

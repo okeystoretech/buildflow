@@ -1,6 +1,6 @@
 import { randomBytes, hkdfSync } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
-import { cookies, type UnsafeUnwrappedCookies } from "next/headers";
+import { cookies } from "next/headers";
 import { getAuthSecret } from "@/lib/auth-secret";
 
 /**
@@ -13,9 +13,9 @@ import { getAuthSecret } from "@/lib/auth-secret";
  *
  * SEPARAÇÃO CRIPTOGRÁFICA (corrige confusão de token).
  * Este JWT já foi assinado com o MESMO `AUTH_SECRET` da sessão do sistema. Como
- * o middleware valida o `bf_session` só por assinatura (o Edge não acessa o
+ * o proxy valida o `bf_session` só por assinatura (o Edge não acessa o
  * banco para conferir o payload), qualquer visitante anônimo que passasse pelo
- * gate recebia um token que o middleware do dashboard aceitava — bastava
+ * gate recebia um token que o proxy do dashboard aceitava — bastava
  * reenviá-lo no cookie `bf_session`.
  *
  * Agora a assinatura usa uma SUBCHAVE derivada por HKDF-SHA256 do
@@ -43,9 +43,9 @@ interface TrackingClaims {
  * Subchave de assinatura do acompanhamento.
  *
  * Fica NESTE módulo, e não em `auth-secret.ts`, de propósito: aquele arquivo é
- * importado pelo `middleware.ts`, que roda no runtime Edge — onde o `crypto`
+ * importado pelo `proxy.ts`, que roda no runtime Edge — onde o `crypto`
  * do Node (e o `hkdfSync`) não existe. Trazer a derivação para cá mantém o
- * bundle do middleware limpo.
+ * bundle do proxy limpo.
  */
 let cachedSecret: Uint8Array | null = null;
 function getTrackingSecret(): Uint8Array {
@@ -96,10 +96,12 @@ export async function hasTrackingAccess(orderToken: string): Promise<boolean> {
 }
 
 /** Encerra a consulta (botão "Sair" da tela do cliente). */
-export function destroyTrackingSession(): void {
+// ASSÍNCRONA desde o Next 16, que removeu o `UnsafeUnwrappedCookies` usado
+// aqui para ler `cookies()` de forma síncrona. Só muda a forma de chamar.
+export async function destroyTrackingSession(): Promise<void> {
   // Expira no lugar de `delete()`: o cookie foi gravado com path
   // "/acompanhar" e a remoção só surte efeito com o MESMO path.
-  (cookies() as unknown as UnsafeUnwrappedCookies).set(COOKIE_NAME, "", {
+  (await cookies()).set(COOKIE_NAME, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

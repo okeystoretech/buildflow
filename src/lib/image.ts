@@ -113,7 +113,7 @@ export async function processAndSaveImage(
   const month = String(now.getMonth() + 1).padStart(2, "0");
 
   // Pasta absoluta destino: <UPLOAD_DIR>/<folder>/<ano>/<mes>
-  const destDirAbs = path.join(raizDeUploads(), folder, year, month);
+  const destDirAbs = path.join(/*turbopackIgnore: true*/ raizDeUploads(), folder, year, month);
   await mkdir(destDirAbs, { recursive: true });
 
   // Sanitiza nome e forca extensao .webp. Acrescenta um sufixo ALEATORIO
@@ -319,7 +319,7 @@ export async function saveDocument(
   const year = String(now.getFullYear());
   const month = String(now.getMonth() + 1).padStart(2, "0");
 
-  const destDirAbs = path.join(raizDeUploads(), folder, year, month);
+  const destDirAbs = path.join(/*turbopackIgnore: true*/ raizDeUploads(), folder, year, month);
   await mkdir(destDirAbs, { recursive: true });
 
   const safeName = opts.fileName.replace(/[^a-zA-Z0-9_-]/g, "") || `doc_${Date.now()}`;
@@ -368,7 +368,7 @@ export function resolveUploadedFilePath(publicPath: string): string | null {
   rel = rel.replace(/^\/+/, "");
   if (!rel) return null;
 
-  const root = path.resolve(raizDeUploads());
+  const root = path.resolve(/*turbopackIgnore: true*/ raizDeUploads());
   const absolute = path.resolve(root, rel);
   if (absolute !== root && !absolute.startsWith(root + path.sep)) return null;
   return absolute;

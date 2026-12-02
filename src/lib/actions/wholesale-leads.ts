@@ -63,7 +63,7 @@ const asText = (v: unknown): string | null => (typeof v === "string" ? v : null)
  * um FINANCEIRO receberia um `throw` ("Sem permissao") em vez da mensagem de
  * negação; quem decide o perfil é `canUseWholesaleTool`, que já exclui os
  * perfis fora da ferramenta (decisão 17). A falta de sessão continua lançando,
- * como em toda action da casa — o middleware já barra isso antes.
+ * como em toda action da casa — o proxy já barra isso antes.
  */
 async function atorAtual(): Promise<WholesaleActor | null> {
   const session = await requireRoleAction();

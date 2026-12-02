@@ -1,4 +1,4 @@
-import { headers, type UnsafeUnwrappedHeaders } from "next/headers";
+import { headers } from "next/headers";
 import { isIP } from "node:net";
 
 /**
@@ -45,8 +45,13 @@ import { isIP } from "node:net";
  * escolhido pelo remetente — o campo passa a ser um IP ou nada, que é o que uma
  * heurística de fraude comparando leads precisa para não mentir.
  */
-export function getClientIp(): string {
-  const h = (headers() as unknown as UnsafeUnwrappedHeaders);
+// ASSÍNCRONA desde o Next 16. O `headers()` já era assíncrono no Next 15, e
+// esta função usava `UnsafeUnwrappedHeaders` para lê-lo de forma síncrona — o
+// escape que o Next oferecia durante a transição. O Next 16 removeu esse tipo,
+// então o `await` deixou de ser opcional. Só muda a forma de chamar: o valor
+// devolvido e as regras de confiança abaixo são as mesmas.
+export async function getClientIp(): Promise<string> {
+  const h = await headers();
 
   const xff = (h.get("x-forwarded-for") ?? "")
     .split(",")

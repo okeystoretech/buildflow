@@ -85,7 +85,7 @@ export async function verifyTrackingCode(
 ): Promise<ActionResult<void>> {
   // Freio de força bruta: o Código de Cliente é curto, então sem isto um link
   // vazado permitiria varrer o espaço de códigos. Janela por (IP + link).
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const gate = await checkLoginRate(`track:${ip}:${token}`);
   if (!gate.allowed) {
     return actionError(
@@ -128,6 +128,6 @@ export async function verifyTrackingCode(
 
 /** Encerra a consulta e devolve a tela de verificação. */
 export async function leaveTracking(): Promise<ActionResult<void>> {
-  destroyTrackingSession();
+  await destroyTrackingSession();
   return actionOk(undefined);
 }

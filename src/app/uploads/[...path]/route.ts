@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * Rota LEGADA de /uploads — hoje apenas redireciona para /api/uploads.
  *
  * Antes servia o arquivo direto do disco SEM checar sessao: dependia so do
- * middleware, que valida o JWT por assinatura. Era o unico handler do app sem
+ * proxy, que valida o JWT por assinatura. Era o unico handler do app sem
  * autenticacao propria, e por isso a superficie concreta da confusao de token
  * do acompanhamento do cliente (ver src/lib/tracking-auth.ts) — bastava
  * reenviar o cookie do cliente como bf_session para baixar comprovante de

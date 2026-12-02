@@ -186,7 +186,7 @@ export async function submitWholesaleApplication(
   // X-Forwarded-For, mas o fallback `x-real-ip` é texto escolhido por quem
   // chama — e aqui ele vira chave de um `Map` em memória E linha no banco,
   // partindo de uma requisição sem sessão.
-  const ip = getClientIp().slice(0, 45);
+  const ip = (await getClientIp()).slice(0, 45);
   // QUINZE por hora, não cinco. As operadoras móveis brasileiras usam CGNAT:
   // milhares de pessoas genuinamente distintas saem pelo mesmo IP público. O
   // teto precisa caber várias lojistas atrás do NAT da operadora MAIS as

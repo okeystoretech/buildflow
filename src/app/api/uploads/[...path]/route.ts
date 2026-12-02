@@ -14,7 +14,15 @@ export const dynamic = "force-dynamic";
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR ?? "./uploads";
 // Raiz absoluta canônica, para barrar path traversal (../).
-const ROOT = path.resolve(UPLOAD_DIR);
+//
+// `turbopackIgnore` em todo acesso a disco deste arquivo: o Turbopack (padrão
+// desde o Next 16) tenta decidir em build time que ARQUIVOS DE MÓDULO uma
+// chamada de fs alcança, para montar o `output: 'standalone'`. Aqui o caminho
+// vem de `UPLOAD_DIR`, que é um volume resolvido só em runtime — o tracer não
+// consegue, desiste e inclui o PROJETO INTEIRO no bundle. Medido: 602 MB de
+// saída, com `src`, `docs`, `scripts` e as devDependencies dentro. O comentário
+// diz "isto não é um módulo, não rastreie" — não desliga nada em runtime.
+const ROOT = path.resolve(/*turbopackIgnore: true*/ UPLOAD_DIR);
 
 /**
  * A raiz dos uploads com os links simbólicos JÁ RESOLVIDOS, resolvida uma vez.
@@ -33,7 +41,7 @@ const ROOT = path.resolve(UPLOAD_DIR);
 let raizReal: string | null = null;
 async function raizCanonica(): Promise<string> {
   if (raizReal) return raizReal;
-  raizReal = await realpath(ROOT);
+  raizReal = await realpath(/*turbopackIgnore: true*/ ROOT);
   return raizReal;
 }
 
@@ -99,7 +107,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ path: st
 
   // 4) Lê e devolve o arquivo.
   try {
-    const info = await stat(absolute);
+    const info = await stat(/*turbopackIgnore: true*/ absolute);
     if (!info.isFile()) {
       return new NextResponse("Não encontrado.", { status: 404 });
     }
@@ -117,7 +125,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ path: st
     // 404 e não 400: para quem não tem acesso, a existência do arquivo não é
     // informação.
     const raiz = await raizCanonica();
-    const real = await realpath(absolute);
+    const real = await realpath(/*turbopackIgnore: true*/ absolute);
     if (real !== raiz && !real.startsWith(raiz + path.sep)) {
       return new NextResponse("Não encontrado.", { status: 404 });
     }

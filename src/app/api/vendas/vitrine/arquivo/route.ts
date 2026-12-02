@@ -21,10 +21,10 @@ import { PAPEIS_DA_VITRINE } from "@/lib/vitrine";
  * caminho nenhum para validar — o que esta rota repassa é um id.
  *
  * POR QUE NÃO FICA EM `api/integracao/`, onde está o resto desta integração:
- * aquele prefixo é PÚBLICO no middleware (ver src/middleware.ts) porque as
+ * aquele prefixo é PÚBLICO no proxy (ver src/proxy.ts) porque as
  * rotas de lá são máquina-a-máquina e se autenticam por token de serviço, sem
  * cookie. Esta é chamada pelo NAVEGADOR de quem está logado — pendurá-la lá
- * tiraria a conferência de sessão do middleware e deixaria este arquivo como
+ * tiraria a conferência de sessão do proxy e deixaria este arquivo como
  * única barreira, num prefixo onde o próximo leitor assume o contrário.
  *
  * É UM CANO, não um buffer: a resposta do Connect segue direto (`res.body`).

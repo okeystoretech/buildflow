@@ -57,7 +57,7 @@ function ehDentroDaPastaPublica(absoluto: string): boolean {
  */
 let raizPublicaReal: string | null = null;
 export async function ehDentroDaPastaPublicaReal(real: string): Promise<boolean> {
-  raizPublicaReal ??= await realpath(raizPublica());
+  raizPublicaReal ??= await realpath(/*turbopackIgnore: true*/ raizPublica());
   const raiz = raizPublicaReal;
   return real === raiz || real.startsWith(raiz + path.sep);
 }
@@ -69,7 +69,7 @@ export async function ehDentroDaPastaPublicaReal(real: string): Promise<boolean>
  */
 export function caminhoAbsolutoDaLp(arquivo: string): string | null {
   if (!ehCaminhoDeImagemDaLp(arquivo)) return null;
-  const absoluto = path.resolve(path.resolve(UPLOAD_DIR), arquivo);
+  const absoluto = path.resolve(path.resolve(/*turbopackIgnore: true*/ UPLOAD_DIR), arquivo);
   return ehDentroDaPastaPublica(absoluto) ? absoluto : null;
 }
 
@@ -86,7 +86,7 @@ export function caminhoAbsolutoDaLp(arquivo: string): string | null {
  */
 export function caminhoRelativoDaLp(absolutePath: string): string | null {
   const relativo = path
-    .relative(path.resolve(UPLOAD_DIR), absolutePath)
+    .relative(path.resolve(/*turbopackIgnore: true*/ UPLOAD_DIR), absolutePath)
     .split(path.sep)
     .join("/");
   return ehCaminhoDeImagemDaLp(relativo) ? relativo : null;

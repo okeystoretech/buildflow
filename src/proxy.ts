@@ -62,7 +62,7 @@ const PUBLIC_FILES = [
   "/apple-icon.png",
 ];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Libera estáticos e rotas públicas. Nota: /uploads NÃO é mais liberado aqui;

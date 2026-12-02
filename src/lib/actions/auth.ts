@@ -34,7 +34,7 @@ export async function login(
   // muitas tentativas seguidas, esfriando o ataque sem punir o usuário legítimo.
   // O IP vem de getClientIp (lê o X-Forwarded-For a partir do salto confiável);
   // pegar o primeiro elemento do header deixava o balde à escolha do atacante.
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const gate = await checkLoginRate(`${ip}:${loginKey}`);
   if (!gate.allowed) {
     return actionError(
