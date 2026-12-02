@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "fs/promises";
+import { mkdir, readFile, realpath, rename, writeFile } from "fs/promises";
 import path from "path";
 import { randomUUID } from "node:crypto";
 import {
@@ -29,12 +29,37 @@ function raizPublica(): string {
 /**
  * Um caminho ABSOLUTO está contido na pasta pública?
  *
- * Separado para a rota poder reconferir o caminho REAL (depois de `realpath`,
- * que resolve link simbólico) com a mesma regra, em vez de reescrevê-la.
+ * Compara TEXTO COM TEXTO, e só serve para conferir o que saiu de
+ * `path.resolve`. Para o que saiu de `realpath` existe
+ * `ehDentroDaPastaPublicaReal` logo abaixo — os dois lados da comparação têm de
+ * estar na mesma forma, e misturá-los é o defeito que aquela função conserta.
  */
-export function ehDentroDaPastaPublica(absoluto: string): boolean {
+function ehDentroDaPastaPublica(absoluto: string): boolean {
   const raiz = raizPublica();
   return absoluto === raiz || absoluto.startsWith(raiz + path.sep);
+}
+
+/**
+ * O caminho REAL (já passado por `realpath`) está contido na pasta pública?
+ *
+ * Existe porque `raizPublica()` é `path.resolve`, que resolve TEXTO. Comparar o
+ * caminho real do arquivo contra ela parece a mesma coisa e não é: se
+ * `UPLOAD_DIR` for ele mesmo um link — que é como o EasyPanel monta volume — o
+ * caminho real não começa pelo texto da raiz, e a rota recusaria TODA imagem da
+ * LP. A página da lojista ficaria sem foto nenhuma, calada, e ninguém ligaria o
+ * sintoma a este arquivo. Uma trava que derruba a leitura inteira não é trava.
+ *
+ * É o mesmo conserto que `/api/uploads` recebeu; aqui a regra mora junto da
+ * raiz, não na rota, porque `caminhoAbsolutoDaLp` também precisa dela.
+ *
+ * A raiz canônica é resolvida uma vez: é I/O, não muda em runtime, e esta rota
+ * é chamada uma vez por imagem de cada LP aberta.
+ */
+let raizPublicaReal: string | null = null;
+export async function ehDentroDaPastaPublicaReal(real: string): Promise<boolean> {
+  raizPublicaReal ??= await realpath(raizPublica());
+  const raiz = raizPublicaReal;
+  return real === raiz || real.startsWith(raiz + path.sep);
 }
 
 /**

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { caminhoAbsolutoDaLp, ehDentroDaPastaPublica } from "@/lib/lp-assets-server";
+import { caminhoAbsolutoDaLp, ehDentroDaPastaPublicaReal } from "@/lib/lp-assets-server";
 
 /**
  * Leitura PÚBLICA das imagens da landing page de atacado — e de nada mais.
@@ -21,8 +21,9 @@ import { caminhoAbsolutoDaLp, ehDentroDaPastaPublica } from "@/lib/lp-assets-ser
  *    ".webp" e não tenha segmento "..", e depois CANONICALIZA e confirma que o
  *    resultado ficou dentro de <UPLOAD_DIR>/lp-publico. Texto primeiro, sistema
  *    de arquivos depois: a travessia é a falha que esta rota mais convida.
- * 1b. `realpath` + `ehDentroDaPastaPublica`: `path.resolve` canonicaliza texto, e
- *    `readFile` segue link simbólico. Defesa em profundidade.
+ * 1b. `realpath` + `ehDentroDaPastaPublicaReal`: `path.resolve` canonicaliza
+ *    texto, e `readFile` segue link simbólico. Defesa em profundidade — e a
+ *    raiz da comparação é canonicalizada junto, senão a trava vira interrupção.
  * 2. `Content-Type` fixo em image/webp mais `nosniff`: a extensão é a única
  *    permitida e é a única que `processAndSaveImage` escreve, então não há tipo
  *    a negociar — e sem o nosniff o navegador poderia interpretar o conteúdo.
@@ -53,8 +54,12 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ path: st
     // symlink, então isto é defesa em profundidade — e vale a chamada porque o
     // dia em que o volume de uploads deixar de ser só do app (backup restaurado,
     // bind mount de terceiro) é um dia em que ninguém revisa esta rota.
+    //
+    // A RAIZ TAMBÉM É CANONICALIZADA, e isso não é detalhe: comparar o caminho
+    // real contra a raiz só de texto recusaria TODA imagem no dia em que
+    // `UPLOAD_DIR` virasse um link. É o que `ehDentroDaPastaPublicaReal` resolve.
     const real = await realpath(absoluto);
-    if (!ehDentroDaPastaPublica(real)) {
+    if (!(await ehDentroDaPastaPublicaReal(real))) {
       return new NextResponse("Não encontrado.", { status: 404 });
     }
     const dados = await readFile(real);

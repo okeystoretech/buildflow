@@ -25,7 +25,8 @@ import {
   normalizarManifesto,
   urlPublicaDaImagem,
 } from "../../src/lib/lp-assets";
-import { caminhoAbsolutoDaLp } from "../../src/lib/lp-assets-server";
+import { caminhoAbsolutoDaLp, ehDentroDaPastaPublicaReal } from "../../src/lib/lp-assets-server";
+import { mkdir, realpath, rm, writeFile } from "fs/promises";
 
 let falhas = 0;
 function check(nome: string, obtido: unknown, esperado: unknown) {
@@ -140,8 +141,53 @@ check(
   { hero: { arquivo: bom, alt: "ok" } },
 );
 
-if (falhas > 0) {
-  console.log(`\n${falhas} checagem(ns) falharam.`);
-  process.exit(1);
+// --- a terceira barreira: o caminho REAL, contra a raiz REAL ----------------
+// A rota confere o caminho depois de `realpath`, e os dois lados da comparacao
+// tem de estar na mesma forma. Esta checagem prende o CONTRATO: um arquivo que
+// existe de verdade dentro da pasta publica e aceito, e um vizinho fora dela e
+// recusado.
+//
+// O QUE ELA NAO ALCANCA, e por isso esta escrito aqui: o defeito que
+// `ehDentroDaPastaPublicaReal` conserta so aparece quando UPLOAD_DIR e ele
+// mesmo um link (bind mount). Numa maquina comum as duas formas coincidem e a
+// comparacao errada passaria por aqui igual. Esse caso foi medido a mao, com
+// uma juncao de diretorio: com a raiz so de texto o arquivo legitimo era
+// BLOQUEADO; com a raiz canonica ele e servido e o link que escapa segue
+// barrado. Reproduzir isso no portao exigiria criar juncao/symlink, que depende
+// de privilegio e de sistema de arquivos — frageis demais para uma checagem.
+//
+// Em funcao, e nao no topo, porque o tsx compila estes scripts para CJS e
+// `await` de topo nao existe la.
+async function checagensDoCaminhoReal() {
+  const raizDeTeste = path.resolve(process.env.UPLOAD_DIR ?? "./uploads", PASTA_PUBLICA);
+  const arquivoDeTeste = path.join(raizDeTeste, "__checagem-lp-assets.webp");
+  await mkdir(raizDeTeste, { recursive: true });
+  await writeFile(arquivoDeTeste, "");
+  try {
+    const real = await realpath(arquivoDeTeste);
+    check("arquivo real dentro da pasta publica e aceito", await ehDentroDaPastaPublicaReal(real), true);
+    check(
+      "vizinho fora da pasta publica e recusado",
+      await ehDentroDaPastaPublicaReal(path.join(path.dirname(raizDeTeste), "comprovantes-pagamento", "x.webp")),
+      false,
+    );
+    // Prefixo que so coincide por TEXTO: "<raiz>-outra" comeca com "<raiz>" e
+    // nao esta dentro dela. E o erro classico de startsWith sem o separador.
+    check(
+      "pasta irma de nome parecido e recusada",
+      await ehDentroDaPastaPublicaReal(raizDeTeste + "-outra" + path.sep + "x.webp"),
+      false,
+    );
+    check("a propria raiz e aceita", await ehDentroDaPastaPublicaReal(await realpath(raizDeTeste)), true);
+  } finally {
+    await rm(arquivoDeTeste, { force: true });
+  }
 }
-console.log("lp-assets: todas as checagens passaram.");
+
+checagensDoCaminhoReal().then(() => {
+  if (falhas > 0) {
+    console.log(`\n${falhas} checagem(ns) falharam.`);
+    process.exit(1);
+  }
+  console.log("lp-assets: todas as checagens passaram.");
+});
