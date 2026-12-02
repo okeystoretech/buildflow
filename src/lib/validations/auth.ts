@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 // O campo "Usuário" aceita texto livre (ex: "Alessandra#BF") ou e-mail.
 // É apenas o identificador de login, casado com User.email no banco.

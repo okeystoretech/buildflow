@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 // Type-only: some no tipo do `where`, nao entra em bundle de cliente.
 import type { Prisma } from "@prisma/client";
 

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { PREFIXOS_DE_UPLOAD } from "@/lib/relatorio-semanal-labels";
 
 /**

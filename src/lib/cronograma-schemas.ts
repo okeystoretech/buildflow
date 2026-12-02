@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 /**
  * O FORMULÁRIO DA PEÇA, em forma de regra. PURO: nada aqui vai ao banco nem à

@@ -18,7 +18,7 @@
 // Esta checagem e o que impede essa conquista de ser desfeita em silencio. Ela
 // falha se o custo voltar ao patamar de antes — o que aconteceria se alguem
 // baixasse o zod de volta para a linha 3.x.
-import { z } from "zod";
+import { z } from "../../src/lib/zod";
 import { createOrderSchema } from "../../src/lib/validations/order";
 import { secaoSchema, EM_PORTUGUES } from "../../src/lib/relatorio-semanal-schemas";
 import { atividadeSchema, FORMATOS, PLATAFORMAS } from "../../src/lib/cronograma-schemas";
@@ -208,6 +208,38 @@ check(
   "mensagem do schema ganha do mapa",
   comMensagemPropria.success ? "" : comMensagemPropria.error.issues[0].message,
   "Toda métrica precisa de um canal.",
+);
+
+/* --------------------------- as tres camadas, na ordem certa */
+
+// AS MENSAGENS SAEM EM TRES CAMADAS, e cada uma tem de ganhar da seguinte:
+// o texto escrito no schema, depois o mapa do parse (EM_PORTUGUES), depois o
+// locale pt-BR configurado em src/lib/zod.ts. Se a ordem inverter, o texto
+// cuidadoso dos schemas some atras de uma mensagem generica — e isso nao quebra
+// o `tsc` nem o build.
+//
+// A terceira camada e conferida por AUSENCIA DE INGLES, nao pelo texto exato:
+// a traducao e do zod, e prender a frase dele aqui faria um `npm update` de
+// correcao quebrar o portao sem nada estar errado. O que importa e que o
+// usuario nao leia "Invalid input: expected...".
+const semNada = secaoSchema.safeParse({ kind: "metric", rows: [{ channel: "Instagram", metric: "Alcance" }] });
+const msgDoLocale = semNada.success ? "" : semNada.error.issues[0].message;
+check(
+  `o locale pt-BR esta ativo (mensagem padrao nao sai em ingles): ${msgDoLocale}`,
+  /^Invalid input|^Too (big|small)|^Unrecognized/.test(msgDoLocale),
+  false,
+);
+check("...e ela nao esta vazia", msgDoLocale.length > 0, true);
+
+// A camada do meio continua por cima da de baixo.
+const mesmoCasoComMapa = secaoSchema.safeParse(
+  { kind: "metric", rows: [{ channel: "Instagram", metric: "Alcance" }] },
+  { error: EM_PORTUGUES },
+);
+check(
+  "o mapa do parse ganha do locale",
+  mesmoCasoComMapa.success ? "" : mesmoCasoComMapa.error.issues[0].message,
+  "Preencha este campo.",
 );
 
 if (falhas > 0) {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import type { TransportStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { processAndSaveImage, validateUpload } from "@/lib/image";

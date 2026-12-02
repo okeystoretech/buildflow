@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 // Horario no formato "HH:MM" (24h). Opcional (a vendedora pode deixar vazio).
 const horaOpcional = z

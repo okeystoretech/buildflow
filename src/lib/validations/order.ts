@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/lib/zod";
 
 export const createOrderSchema = z.object({
   orderNumber: z.string().min(1, "Numero do pedido obrigatorio."),
