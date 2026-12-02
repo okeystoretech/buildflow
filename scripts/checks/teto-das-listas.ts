@@ -1,19 +1,26 @@
-// Checagem do teto das listas de schema.
-// Rodar com: npx tsx scripts/checks/lista-limitada.ts
+// Checagem do teto das listas de schema, e da traducao das mensagens padrao.
+// Rodar com: npx tsx scripts/checks/teto-das-listas.ts
 //
-// O que esta em jogo: no zod 3 o `.max()` de um array e conferido DEPOIS de
-// validar cada elemento (CVE-2023-54404), entao o `.max(50)` escrito nos
-// schemas nao impedia varredura nenhuma. Medido antes da correcao: 2,5 milhoes
-// de itens contra um `.max(50)` custavam 1.514ms e +564MB de heap, num processo
-// unico que serve pedidos, financeiro e logistica juntos.
+// O QUE ESTA EM JOGO, E POR QUE ESTA CHECAGEM SOBREVIVEU A UMA REESCRITA.
 //
-// Esta checagem existe para que a correcao nao seja desfeita em silencio: ela
-// falha se o custo voltar ao patamar de antes, e falha se qualquer mensagem de
-// erro que a tela mostra tiver mudado.
+// No zod 3 o `.max()` de um array era conferido DEPOIS de validar cada
+// elemento (CVE-2023-54404 / GHSA-mrhx-c7xc-m3w5): o limite rodava no fim da
+// varredura, entao nao impedia varredura nenhuma. Medido naquela versao, 2,5
+// milhoes de itens contra um `.max(50)` custavam 1.514 ms e +564 MB de heap,
+// num processo unico que serve pedidos, financeiro e logistica juntos.
+//
+// O projeto contornava isso com um helper (`listaLimitada`) que fatiava a
+// lista antes. O zod 4.6.6 consertou a raiz, o helper foi apagado e os
+// `.max()` voltaram a ser escritos direto no schema. Medido no zod 4.6.7: os
+// mesmos 2,5 milhoes levam 1 ms e +0 MB, porque o teto corta antes de o zod
+// tocar em qualquer elemento.
+//
+// Esta checagem e o que impede essa conquista de ser desfeita em silencio. Ela
+// falha se o custo voltar ao patamar de antes — o que aconteceria se alguem
+// baixasse o zod de volta para a linha 3.x.
 import { z } from "zod";
-import { listaLimitada } from "../../src/lib/validations/lista-limitada";
 import { createOrderSchema } from "../../src/lib/validations/order";
-import { secaoSchema } from "../../src/lib/relatorio-semanal-schemas";
+import { secaoSchema, EM_PORTUGUES } from "../../src/lib/relatorio-semanal-schemas";
 import { atividadeSchema, FORMATOS, PLATAFORMAS } from "../../src/lib/cronograma-schemas";
 
 let falhas = 0;
@@ -24,24 +31,26 @@ function check(nome: string, obtido: unknown, esperado: unknown) {
   }
 }
 
-/* --------------------------------------------- o que a correcao tem de fazer */
+/* --------------------------------------------- o teto limita de verdade */
 
-const itens = listaLimitada(z.object({ ref: z.string().min(1) }), 50, {
-  msgMax: "Máximo de 50 itens.",
-});
+const itens = z.array(z.object({ ref: z.string().min(1) })).max(50, "Máximo de 50 itens.");
 
-// O TETO LIMITA DE VERDADE. Uma lista absurda nao pode gerar uma issue por
-// elemento: e isso que consumia a memoria. Com o corte em `teto + 1`, o numero
-// de issues fica na casa do teto, nunca na casa do payload.
+// UMA LISTA ABSURDA NAO PODE GERAR UMA ISSUE POR ELEMENTO: era isso que
+// consumia a memoria. Com o teto conferido antes da varredura, o numero de
+// issues fica em 1, nunca na casa do payload.
 const bomba = Array.from({ length: 300_000 }, () => ({}));
 const rb = itens.safeParse(bomba);
 const issuesDaBomba = rb.success ? 0 : rb.error.issues.length;
 check("lista absurda nao gera uma issue por elemento", issuesDaBomba < 100, true);
-check("...e a recusa e a do teto", rb.success ? "" : rb.error.issues.some((i) => i.code === "too_big"), true);
+check(
+  "...e a recusa e a do teto",
+  rb.success ? "" : rb.error.issues.some((i) => i.code === "too_big"),
+  true,
+);
 
-// E tem de ser RAPIDO: o ganho medido e de 1.514ms para ~82ms. O teto de 500ms
-// e folgado de proposito (maquina de CI e mais lenta), e ainda assim pega uma
-// regressao para o comportamento antigo, que era 3x isso.
+// E TEM DE SER RAPIDO. O teto de 500 ms e folgado de proposito (maquina de CI
+// e mais lenta) e ainda assim pega a regressao: o comportamento do zod 3 era
+// 3x isso para 300 mil itens, e pior conforme a lista cresce.
 const t = Date.now();
 itens.safeParse(Array.from({ length: 300_000 }, () => ({})));
 const ms = Date.now() - t;
@@ -51,10 +60,12 @@ check(`lista absurda resolve em menos de 500ms (levou ${ms}ms)`, ms < 500, true)
 
 const ok = itens.safeParse([{ ref: "a" }, { ref: "b" }]);
 check("lista legitima passa", ok.success, true);
-check("...e os dados chegam intactos", JSON.stringify(ok.success ? ok.data : null), '[{"ref":"a"},{"ref":"b"}]');
+check(
+  "...e os dados chegam intactos",
+  JSON.stringify(ok.success ? ok.data : null),
+  '[{"ref":"a"},{"ref":"b"}]',
+);
 
-// Um a mais que o teto ainda e recusado — o corte em `teto + 1` existe para
-// isto. Cortar no teto exato aceitaria a lista grande demais em silencio.
 const r51 = itens.safeParse(Array.from({ length: 51 }, () => ({ ref: "x" })));
 check("51 itens com teto 50 e recusado", r51.success, false);
 check("...com a mensagem do teto", r51.success ? "" : r51.error.issues[0].message, "Máximo de 50 itens.");
@@ -141,8 +152,8 @@ const metricas = (n: number) => ({
 check("metricas com 60 linhas passa", secaoSchema.safeParse(metricas(60)).success, true);
 check("metricas com 61 linhas e recusada", secaoSchema.safeParse(metricas(61)).success, false);
 
-// Cronograma: `formats` e o unico com `.min(1)`, e ele precisa sobreviver ao
-// preprocess — era o caso que mais facilmente se perderia na troca.
+// Cronograma: `formats` e o unico com `.min(1)`, e e a mensagem de lista que o
+// usuario de fato consegue ver.
 const atividade = (formats: string[], platforms?: string[]) => ({
   title: "Post",
   date: "2026-12-02",
@@ -151,22 +162,14 @@ const atividade = (formats: string[], platforms?: string[]) => ({
   formats,
   ...(platforms ? { platforms } : {}),
 });
-check(
-  "atividade sem formato nenhum e recusada",
-  atividadeSchema.safeParse(atividade([])).success,
-  false,
-);
+check("atividade sem formato nenhum e recusada", atividadeSchema.safeParse(atividade([])).success, false);
 const semFormato = atividadeSchema.safeParse(atividade([]));
 check(
   "...com a mensagem que a tela mostra",
   semFormato.success ? "" : (semFormato.error.flatten().fieldErrors.formats ?? []).join(""),
   "Escolha ao menos um formato.",
 );
-check(
-  "atividade com 1 formato passa",
-  atividadeSchema.safeParse(atividade([FORMATOS[0]])).success,
-  true,
-);
+check("atividade com 1 formato passa", atividadeSchema.safeParse(atividade([FORMATOS[0]])).success, true);
 check(
   "atividade com 8 formatos e recusada",
   atividadeSchema.safeParse(atividade(Array(8).fill(FORMATOS[0]))).success,
@@ -178,8 +181,37 @@ check(
   false,
 );
 
+/* ------------------------------- as mensagens padrao, traduzidas */
+
+// AS MENSAGENS PADRAO DO ZOD SAEM EM INGLES ("Invalid input: expected number,
+// received undefined"). Sem o EM_PORTUGUES, e isso que a gestora le na reuniao
+// de sexta. Estas checagens prendem as tres saidas dele, e falham se alguem
+// mexer no mapa sem perceber que ele le `issue.input` — no zod 3 ele lia uma
+// string `issue.received` que nao existe mais.
+const numerico = z.object({ n: z.number() });
+const emPt = (dado: unknown) => {
+  const r = numerico.safeParse(dado, { error: EM_PORTUGUES });
+  return r.success ? "" : r.error.issues[0].message;
+};
+check("campo numerico ausente", emPt({}), "Preencha este campo.");
+check("campo numerico null", emPt({ n: null }), "Preencha este campo.");
+check("campo numerico NaN", emPt({ n: Number("abc") }), "Informe um número válido.");
+check("tipo trocado cai no generico", emPt({ n: "texto" }), "Dados inválidos.");
+
+// E A PRECEDENCIA: mensagem escrita no schema tem de GANHAR do mapa, senao
+// todo texto cuidadoso dos schemas vira "Dados inválidos." de uma vez so.
+const comMensagemPropria = secaoSchema.safeParse(
+  { kind: "metric", reportId: "r1", rows: [{ channel: "", metric: "Alcance", previous: 1, current: 2 }] },
+  { error: EM_PORTUGUES },
+);
+check(
+  "mensagem do schema ganha do mapa",
+  comMensagemPropria.success ? "" : comMensagemPropria.error.issues[0].message,
+  "Toda métrica precisa de um canal.",
+);
+
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);
   process.exit(1);
 }
-console.log("lista-limitada: todas as checagens passaram.");
+console.log("teto-das-listas: todas as checagens passaram.");

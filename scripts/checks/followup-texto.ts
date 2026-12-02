@@ -58,5 +58,29 @@ check(`tema recusa ${MAX_TOPICO + 1}`, quinzenal({ topic: enche(MAX_TOPICO + 1) 
 check(`desempenho aceita exatamente ${MAX_TEXTO}`, umAum({ performance: enche(MAX_TEXTO) }), true);
 check(`desempenho recusa ${MAX_TEXTO + 1}`, umAum({ performance: enche(MAX_TEXTO + 1) }), false);
 
+// --- o campo exclusivo que cada tipo COBRA ----------------------------------
+// Estas duas regras vivem num `superRefine`, e a mensagem delas e tudo o que a
+// vendedora ve quando o campo certo ficou vazio. Elas nao tinham checagem
+// nenhuma ate a subida para o zod 4, que mudou a forma de registrar o problema
+// (`z.ZodIssueCode.custom` deixou de existir; agora e a string "custom"). Uma
+// troca dessas nao quebra o `tsc` se alguem escrever o codigo errado: o
+// `addIssue` simplesmente para de disparar, o formulario passa a aceitar o
+// campo vazio e ninguem descobre ate a reuniao.
+//
+// O `path` entra junto porque e ele que faz a tela marcar o campo, e nao o topo
+// do formulario.
+const primeiroErro = (dado: Record<string, unknown>) => {
+  const r = followUpSchema.safeParse(dado);
+  return r.success ? null : { msg: r.error.issues[0].message, path: r.error.issues[0].path };
+};
+check("Quinzenal sem tema e recusado, no campo do tema", primeiroErro({ ...base, kind: "QUINZENAL" }), {
+  msg: "Tema central da conversa é obrigatório no Acompanhamento Quinzenal.",
+  path: ["topic"],
+});
+check("One-on-One sem desempenho e recusado, no campo dele", primeiroErro({ ...base, kind: "ONE_ON_ONE" }), {
+  msg: "Métricas e indicadores de desempenho são obrigatórios no One-on-One.",
+  path: ["performance"],
+});
+
 console.log(falhas === 0 ? "followup-texto: OK" : `followup-texto: ${falhas} falha(s)`);
 process.exit(falhas === 0 ? 0 : 1);

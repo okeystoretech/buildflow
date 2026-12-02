@@ -95,7 +95,7 @@ export async function criarRelatorio(args: {
 }): Promise<ActionResult<{ id: string; detail: WeeklyReportDetail | null }>> {
   try {
     const sessao = await requireRoleAction(["GESTAO"]);
-    const parsed = criarSchema.safeParse(args, { errorMap: EM_PORTUGUES });
+    const parsed = criarSchema.safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError(primeiroErro(parsed.error));
 
     const { weekNumber, periodStart, periodEnd } = parsed.data;
@@ -133,7 +133,7 @@ export async function salvarResumo(
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
-    const parsed = resumoSchema.safeParse(args, { errorMap: EM_PORTUGUES });
+    const parsed = resumoSchema.safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError(primeiroErro(parsed.error));
 
     const d = parsed.data;
@@ -201,7 +201,7 @@ export async function salvarSecao(
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
-    const parsed = secaoSchema.safeParse(args, { errorMap: EM_PORTUGUES });
+    const parsed = secaoSchema.safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError(primeiroErro(parsed.error));
 
     const data = parsed.data;
@@ -308,7 +308,7 @@ export async function salvarBloqueio(
 ): Promise<ActionResult<{ id: string }>> {
   try {
     await requireRoleAction(["GESTAO"]);
-    const parsed = bloqueioSchema.safeParse(args, { errorMap: EM_PORTUGUES });
+    const parsed = bloqueioSchema.safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError(primeiroErro(parsed.error));
 
     const d = parsed.data;
@@ -361,7 +361,7 @@ export async function excluirBloqueio(args: {
     await requireRoleAction(["GESTAO"]);
     const parsed = z
       .object({ reportId: z.string().min(1), blockerId: z.string().min(1) })
-      .safeParse(args, { errorMap: EM_PORTUGUES });
+      .safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError("Dados inválidos.");
 
     const report = await abrirRelatorio(parsed.data.reportId);
@@ -389,7 +389,7 @@ export async function excluirRelatorio(args: {
     await requireRoleAction(["GESTAO"]);
     const parsed = z
       .object({ reportId: z.string().min(1) })
-      .safeParse(args, { errorMap: EM_PORTUGUES });
+      .safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError("Dados inválidos.");
 
     const { count } = await prisma.weeklyReport.deleteMany({
@@ -429,7 +429,7 @@ export async function salvarTarefa(
 ): Promise<ActionResult<{ id: string }>> {
   try {
     await requireRoleAction(["GESTAO"]);
-    const parsed = tarefaSchema.safeParse(args, { errorMap: EM_PORTUGUES });
+    const parsed = tarefaSchema.safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError(primeiroErro(parsed.error));
 
     const d = parsed.data;
@@ -480,7 +480,7 @@ export async function moverTarefa(
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
-    const parsed = moverSchema.safeParse(args, { errorMap: EM_PORTUGUES });
+    const parsed = moverSchema.safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError("Dados inválidos.");
     const { taskId, status } = parsed.data;
 
@@ -518,7 +518,7 @@ export async function excluirTarefa(args: { taskId: string }): Promise<ActionRes
     await requireRoleAction(["GESTAO"]);
     const parsed = z
       .object({ taskId: z.string().min(1) })
-      .safeParse(args, { errorMap: EM_PORTUGUES });
+      .safeParse(args, { error: EM_PORTUGUES });
     if (!parsed.success) return actionError("Dados inválidos.");
 
     const { count } = await prisma.marketingTask.deleteMany({

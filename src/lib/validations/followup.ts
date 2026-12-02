@@ -89,14 +89,14 @@ export const followUpSchema = z
     if (d.kind === "ONE_ON_ONE") {
       if (!d.performance) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["performance"],
           message: "Métricas e indicadores de desempenho são obrigatórios no One-on-One.",
         });
       }
     } else if (!d.topic) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["topic"],
         message: "Tema central da conversa é obrigatório no Acompanhamento Quinzenal.",
       });
