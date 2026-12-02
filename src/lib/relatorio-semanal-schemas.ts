@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PREFIXOS_DE_UPLOAD } from "@/lib/relatorio-semanal-labels";
+import { listaLimitada } from "@/lib/validations/lista-limitada";
 
 /**
  * A validação das escritas do Relatório Semanal.
@@ -92,63 +93,65 @@ export const secaoSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("delivery"),
     reportId: z.string().min(1),
-    rows: z
-      .array(
-        z.object({
-          day: textoCurto,
-          block: textoCurto,
-          expected: z
-            .string()
-            .trim()
-            .min(1, "Toda entrega precisa de uma descrição.")
-            .max(500, "Descrição muito longa."),
-          health,
-          evidence: evidencia,
-          note: textoLongo,
-        }),
-      )
-      .max(60, "Máximo de 60 entregas por semana."),
+    rows: listaLimitada(
+      z.object({
+        day: textoCurto,
+        block: textoCurto,
+        expected: z
+          .string()
+          .trim()
+          .min(1, "Toda entrega precisa de uma descrição.")
+          .max(500, "Descrição muito longa."),
+        health,
+        evidence: evidencia,
+        note: textoLongo,
+      }),
+      60,
+      { msgMax: "Máximo de 60 entregas por semana." },
+    ),
   }),
   z.object({
     kind: z.literal("metric"),
     reportId: z.string().min(1),
-    rows: z
-      .array(
-        z.object({
-          channel: z.string().trim().min(1, "Toda métrica precisa de um canal.").max(80, "Nome de canal muito longo."),
-          metric: z.string().trim().min(1, "Toda linha precisa do nome da métrica.").max(120, "Nome de métrica muito longo."),
-          previous: numero,
-          current: numero,
-          target: textoCurto,
-          health,
-          reading: textoLongo,
-        }),
-      )
-      .max(60, "Máximo de 60 métricas por semana."),
+    rows: listaLimitada(
+      z.object({
+        channel: z.string().trim().min(1, "Toda métrica precisa de um canal.").max(80, "Nome de canal muito longo."),
+        metric: z.string().trim().min(1, "Toda linha precisa do nome da métrica.").max(120, "Nome de métrica muito longo."),
+        previous: numero,
+        current: numero,
+        target: textoCurto,
+        health,
+        reading: textoLongo,
+      }),
+      60,
+      { msgMax: "Máximo de 60 métricas por semana." },
+    ),
   }),
   z.object({
     kind: z.literal("okr"),
     reportId: z.string().min(1),
-    rows: z
-      .array(
-        z.object({
-          objective: textoCurto,
-          keyResult: z.string().trim().min(1, "Todo resultado-chave precisa de um nome.").max(300, "Nome muito longo."),
-          measure: textoLongo,
-          goalLabel: textoCurto,
-          goalValue: numero,
-          monthlyRead: z.boolean().optional(),
-          achieved: numero,
-          health,
-          nextStep: textoLongo,
-        }),
-      )
-      .max(60, "Máximo de 60 resultados-chave por semana."),
+    rows: listaLimitada(
+      z.object({
+        objective: textoCurto,
+        keyResult: z.string().trim().min(1, "Todo resultado-chave precisa de um nome.").max(300, "Nome muito longo."),
+        measure: textoLongo,
+        goalLabel: textoCurto,
+        goalValue: numero,
+        monthlyRead: z.boolean().optional(),
+        achieved: numero,
+        health,
+        nextStep: textoLongo,
+      }),
+      60,
+      { msgMax: "Máximo de 60 resultados-chave por semana." },
+    ),
   }),
   z.object({
     kind: z.literal("agenda"),
     reportId: z.string().min(1),
-    rows: z.array(z.object({ id: z.string().min(1), answer: textoLongo })).max(20, "Seção com linhas demais."),
+    rows: listaLimitada(z.object({ id: z.string().min(1), answer: textoLongo }), 20, {
+      msgMax: "Seção com linhas demais.",
+    }),
   }),
 ]);
 

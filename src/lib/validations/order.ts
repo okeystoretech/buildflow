@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "@/lib/validations/lista-limitada";
 
 export const createOrderSchema = z.object({
   orderNumber: z.string().min(1, "Numero do pedido obrigatorio."),
@@ -54,17 +55,16 @@ export const createOrderSchema = z.object({
   // valor reduzido (Atacado R$2,00 / Varejo R$2,50). Default false = integral.
   // Itens de campanha (lista dinâmica): cada linha tem campanha, referência,
   // quantidade e valor próprios. Opcional; quando presente, cada item é validado.
-  campaignItems: z
-    .array(
-      z.object({
-        campaignId: z.string().min(1, "Selecione a campanha do item."),
-        reference: z.string().trim().min(1, "Informe a referência.").max(120),
-        quantity: z.coerce.number().int().positive("Quantidade deve ser > 0."),
-        value: z.coerce.number().nonnegative("Valor inválido.").default(0),
-      }),
-    )
-    .max(50, "Máximo de 50 itens de campanha.")
-    .optional(),
+  campaignItems: listaLimitada(
+    z.object({
+      campaignId: z.string().min(1, "Selecione a campanha do item."),
+      reference: z.string().trim().min(1, "Informe a referência.").max(120),
+      quantity: z.coerce.number().int().positive("Quantidade deve ser > 0."),
+      value: z.coerce.number().nonnegative("Valor inválido.").default(0),
+    }),
+    50,
+    { msgMax: "Máximo de 50 itens de campanha." },
+  ).optional(),
   // Nome do tipo de pedido (ex.: "Troca"). Usado para a regra de anexo.
   orderTypeName: z.string().optional(),
   // Nome da operação (ex.: "20 - Venda para Funcionário Interno"). Usado para
@@ -73,7 +73,9 @@ export const createOrderSchema = z.object({
   // Comprovantes de pagamento (ate 5, cada um em data URL base64).
   // Opcional no schema; a obrigatoriedade (ao menos 1) e aplicada abaixo,
   // dispensada na Troca.
-  paymentProofsBase64: z.array(z.string()).max(5, "Máximo de 5 comprovantes.").optional(),
+  paymentProofsBase64: listaLimitada(z.string(), 5, {
+    msgMax: "Máximo de 5 comprovantes.",
+  }).optional(),
 })
   // Comprovante de pagamento: obrigatorio conforme comprovanteExigido()
   // (dispensado por tipo/operacao; Troca com valor exige, salvo com

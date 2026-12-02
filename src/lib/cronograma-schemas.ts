@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "@/lib/validations/lista-limitada";
 
 /**
  * O FORMULÁRIO DA PEÇA, em forma de regra. PURO: nada aqui vai ao banco nem à
@@ -40,14 +41,17 @@ export const atividadeSchema = z
     funnel: z.enum(FUNIS),
     // `.min(1)` porque atividade sem formato nenhum não tem selo no calendário — e
     // o selo é o que distingue um card do outro numa célula de sete colunas.
-    formats: z.array(z.enum(FORMATOS)).min(1, "Escolha ao menos um formato.").max(7),
+    formats: listaLimitada(z.enum(FORMATOS), 7, {
+      min: 1,
+      msgMin: "Escolha ao menos um formato.",
+    }),
     // Texto livre do formato "Outro". Limpo quando OUTRO sai da seleção.
     formatOther: z.string().trim().max(60, "Descrição do formato muito longa.").optional(),
     // Nº do line-up. Inteiro positivo, limpo quando LANCAMENTO sai da seleção.
     lineUp: z.number().int().positive("Nº do line-up inválido.").max(999999).optional(),
     status: z.enum(STATUS).optional(),
     brand: z.enum(BRANDS).optional(),
-    platforms: z.array(z.enum(PLATAFORMAS)).max(3).optional(),
+    platforms: listaLimitada(z.enum(PLATAFORMAS), 3).optional(),
     notes: z.string().trim().max(500, "Observação muito longa.").optional(),
     /** Responsável pela produção. Vazio = sem dono definido. */
     ownerId: z.string().optional(),
