@@ -1020,3 +1020,183 @@ body:has([data-brand="lov-club"]) {
 [data-brand="lov-club"] .opcao:has(input:checked) {
   background-color: hsl(350 100% 95.5%); /* #ffe8ec */
 }
+
+/* ---------------------------------------------------------------------------
+   CALENDÁRIO DE AGENDAMENTO DA APRESENTAÇÃO
+
+   As três cores de disponibilidade são FIXAS, não da marca: verde/amarelo/
+   vermelho aqui significam "tem horário", e não expressão visual. Pintá-las
+   com --accent faria o mesmo rosa dizer "livre" na LOV e "cheio" na OKEY.
+
+   Os tons são claros de propósito: o número do dia continua em --foreground
+   (tinta quase preta nas duas marcas), que é o que garante o contraste do
+   texto. A cor é o SEGUNDO sinal — o primeiro é o `aria-label`, que diz a
+   contagem por escrito, e a legenda, que diz o significado.
+   ------------------------------------------------------------------------ */
+[data-world="atacado"] .calendario-agenda {
+  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--card));
+  padding: 0.75rem;
+}
+
+[data-world="atacado"] .calendario-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+
+[data-world="atacado"] .calendario-topo strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
+/* Alvo de 2,75rem: a seta do mês é tocada no celular, onde a grade toda cabe
+   em 7 colunas de ~40px e um botão pequeno viraria erro de dedo. */
+[data-world="atacado"] .calendario-topo button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--background));
+  font-size: 1.25rem;
+  line-height: 1;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+}
+
+[data-world="atacado"] .calendario-topo button:hover {
+  border-color: hsl(var(--primary));
+}
+
+[data-world="atacado"] .calendario-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+[data-world="atacado"] .calendario-cabecalho {
+  text-align: center;
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+  padding-bottom: 0.25rem;
+}
+
+[data-world="atacado"] .dia-agenda {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 2.25rem;
+  /* Teto de 2,5rem com `margin-inline: auto`: a coluna da grade cresce com a
+     largura da tela, e sem teto o circulo do dia ia a 90px no desktop — um mes
+     inteiro ocupando duas dobras. O minimo de 2,25rem e o alvo de toque. */
+  max-width: 2.5rem;
+  width: 100%;
+  margin-inline: auto;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  transition: box-shadow 120ms ease-out;
+}
+
+[data-world="atacado"] .dia-agenda[data-estado="livre"] {
+  background-color: hsl(145 45% 91%);
+  border-color: hsl(145 35% 60%);
+}
+
+[data-world="atacado"] .dia-agenda[data-estado="quase"] {
+  background-color: hsl(42 90% 88%);
+  border-color: hsl(38 70% 52%);
+}
+
+[data-world="atacado"] .dia-agenda[data-estado="cheio"] {
+  background-color: hsl(4 70% 93%);
+  border-color: hsl(4 50% 72%);
+}
+
+/* Fim de semana e dia que já passou: sem cor nenhuma. Vermelho num sábado diria
+   "tentei e não consegui" quando ninguém trabalha ali. */
+[data-world="atacado"] .dia-agenda[data-estado="fechado"] {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.4;
+}
+
+[data-world="atacado"] .dia-agenda:disabled {
+  cursor: default;
+}
+
+/* Dia vizinho que só está ali para fechar a primeira e a última semana. */
+[data-world="atacado"] .dia-agenda[data-fora="sim"] {
+  opacity: 0.45;
+}
+
+[data-world="atacado"] .dia-agenda[aria-current="date"] {
+  font-weight: 700;
+}
+
+/* Seleção por box-shadow, e não por outline: o outline é do :focus-visible
+   global, e os dois juntos no mesmo dia viram dois anéis concêntricos. */
+[data-world="atacado"] .dia-agenda[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px hsl(var(--primary));
+}
+
+[data-world="atacado"] .calendario-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+[data-world="atacado"] .calendario-legenda li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+[data-world="atacado"] .calendario-legenda i {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 999px;
+  border: 1px solid;
+  flex: 0 0 auto;
+}
+
+[data-world="atacado"] .calendario-legenda i[data-estado="livre"] {
+  background-color: hsl(145 45% 91%);
+  border-color: hsl(145 35% 60%);
+}
+
+[data-world="atacado"] .calendario-legenda i[data-estado="quase"] {
+  background-color: hsl(42 90% 88%);
+  border-color: hsl(38 70% 52%);
+}
+
+[data-world="atacado"] .calendario-legenda i[data-estado="cheio"] {
+  background-color: hsl(4 70% 93%);
+  border-color: hsl(4 50% 72%);
+}
+
+[data-world="atacado"] .calendario-horarios {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0.875rem 0 0;
+}
+
+[data-world="atacado"] .calendario-horarios > legend {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  color: hsl(var(--muted-foreground));
+}

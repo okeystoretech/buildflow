@@ -39,6 +39,14 @@ const PUBLIC_PATHS = [
   "/api/integracao",
   "/api/cron",
   "/atacado",
+  // A agenda que a LP consulta para pintar os circulos do calendario. Fica
+  // separada de /atacado porque aquele prefixo e a PAGINA; esta e a porta de
+  // dados que a pagina chama, e so devolve quantidade de horario livre —
+  // nunca titulo de tarefa nem nome de vendedora (ver a rota).
+  //
+  // CUIDADO AO CRESCER: e um PREFIXO. Toda rota nova sob /api/atacado nasce
+  // publica, sem sessao nenhuma — hoje so existe /api/atacado/disponibilidade.
+  "/api/atacado",
   "/api/lp",
   "/fonts",
 ];

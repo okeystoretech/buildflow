@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readFile, realpath, stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -51,9 +53,45 @@ const CONTENT_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
   ".png": "image/png",
   ".pdf": "application/pdf",
+  // O vídeo de apresentação da vendedora (pasta `apresentacao`). Os três
+  // formatos que `TIPOS_DE_VIDEO` aceita no upload: aceitar aqui o que o
+  // upload recusa não serviria arquivo nenhum, e o contrário serviria arquivo
+  // que a rota de upload nunca escreveu.
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
 };
 
-export async function GET(_req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
+/** Pastas cuja leitura exige a mesma permissão da fila de atacado. */
+const PASTAS_DE_ATACADO = ["atacado", "apresentacao"];
+
+/**
+ * O pedaço que o `Range` do cliente pede, ou `null` se ele não pediu pedaço.
+ *
+ * SÓ A FORMA `bytes=inicio-fim`, com os dois lados opcionais. É o que
+ * `<video>` manda, e multi-range (`bytes=0-99,200-299`) exigiria resposta
+ * `multipart/byteranges` que nenhum player de navegador precisa.
+ *
+ * Devolve `"invalido"` quando o cabeçalho existe mas não faz sentido para este
+ * arquivo: a resposta certa aí é 416, não o arquivo inteiro — mandar o arquivo
+ * todo faz o player achar que recebeu o pedaço que pediu.
+ */
+function faixaPedida(
+  cabecalho: string | null,
+  tamanho: number,
+): { de: number; ate: number } | "invalido" | null {
+  if (!cabecalho) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(cabecalho.trim());
+  if (!m || (m[1] === "" && m[2] === "")) return "invalido";
+  // `bytes=-500` é "os últimos 500 bytes", e não "do zero ao 500".
+  const de = m[1] === "" ? Math.max(0, tamanho - Number(m[2])) : Number(m[1]);
+  const ate = m[1] === "" ? tamanho - 1 : m[2] === "" ? tamanho - 1 : Number(m[2]);
+  if (!Number.isFinite(de) || !Number.isFinite(ate)) return "invalido";
+  if (de > ate || de >= tamanho) return "invalido";
+  return { de, ate: Math.min(ate, tamanho - 1) };
+}
+
+export async function GET(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
   const params = await props.params;
   // 1) Exige sessão válida (inclui checagem de revogação em getSession).
   const session = await getSession();
@@ -74,7 +112,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ path: st
   // comprovantes de entrega têm outras regras de quem pode ver, e alargar esta
   // checagem para eles trancaria gente que hoje precisa dos arquivos.
   const segments = params.path ?? [];
-  if (segments[0] === "atacado") {
+  if (PASTAS_DE_ATACADO.includes(segments[0])) {
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
       select: { role: true, salesModel: true, active: true },
@@ -129,12 +167,40 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ path: st
     if (real !== raiz && !real.startsWith(raiz + path.sep)) {
       return new NextResponse("Não encontrado.", { status: 404 });
     }
-    const data = await readFile(real);
-    return new NextResponse(data, {
-      status: 200,
+    // RANGE, por causa do vídeo. Sem ele o `<video>` não consegue avançar a
+    // barra (o navegador só pula para um ponto pedindo o pedaço de lá) e o
+    // Safari do iPhone simplesmente NÃO TOCA — ele abre todo vídeo com um
+    // `Range` e desiste se a resposta vier 200 com o arquivo inteiro. Como a
+    // vendedora confere o vídeo no celular antes de mandar, isso não é
+    // refinamento: sem Range o recurso não funciona onde ele é usado.
+    const faixa = faixaPedida(req.headers.get("range"), info.size);
+    if (faixa === "invalido") {
+      return new NextResponse("Faixa inválida.", {
+        status: 416,
+        headers: { "Content-Range": `bytes */${info.size}` },
+      });
+    }
+
+    const de = faixa ? faixa.de : 0;
+    const ate = faixa ? faixa.ate : Math.max(0, info.size - 1);
+
+    // STREAM, e não `readFile`, inclusive sem `Range`: o arquivo maior aqui é
+    // um vídeo de até 50 MB, e `readFile` carregava o arquivo INTEIRO na
+    // memória do container a cada pedido. Com dois ou três pedidos ao mesmo
+    // tempo isso é o processo morrendo por memória para servir um arquivo que
+    // o disco já sabe entregar aos pedaços.
+    const leitura = createReadStream(/*turbopackIgnore: true*/ real, { start: de, end: ate });
+    const corpo = Readable.toWeb(leitura) as unknown as ReadableStream<Uint8Array>;
+
+    return new NextResponse(corpo, {
+      status: faixa ? 206 : 200,
       headers: {
         "Content-Type": contentType,
-        "Content-Length": String(info.size),
+        "Content-Length": String(info.size === 0 ? 0 : ate - de + 1),
+        // Anunciado SEMPRE, não só na resposta 206: é por este cabeçalho que o
+        // player descobre que pode pedir pedaço, antes de pedir o primeiro.
+        "Accept-Ranges": "bytes",
+        ...(faixa ? { "Content-Range": `bytes ${de}-${ate}/${info.size}` } : {}),
         // Cache privado: o navegador guarda, mas proxies compartilhados não.
         "Cache-Control": "private, max-age=3600",
       },

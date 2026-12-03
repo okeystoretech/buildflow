@@ -14,7 +14,9 @@ import {
 import { resolveReferral, brandSlug } from "@/lib/wholesale-referral";
 import { donaDoRodizio } from "@/lib/wholesale-rodizio";
 import { validateApplyPayload } from "@/lib/wholesale-apply-validation";
-import { textosDaApresentacao } from "@/lib/wholesale-presentation";
+import { horaDaApresentacao, textosDaApresentacao } from "@/lib/wholesale-presentation";
+import { chaveDoDia, instanteDoDia } from "@/lib/agenda";
+import { livresNoSlot } from "@/lib/disponibilidade-db";
 import { sendPushToUser } from "@/lib/push";
 
 /**
@@ -44,6 +46,11 @@ import { sendPushToUser } from "@/lib/push";
 // minutos, então quem bateu no teto e volta em cinco leva a mesma recusa e
 // conclui que a página está quebrada.
 const GENERICO = "Não foi possível enviar agora. Tente novamente mais tarde.";
+// A unica recusa que NAO e culpa do que ela preencheu: o horario estava livre
+// quando o calendario foi pintado e deixou de estar. Diz a etapa porque o erro
+// do servidor aparece no rodape da etapa 4, longe do calendario.
+const SLOT_OCUPADO =
+  "Esse horário acabou de ser ocupado. Volte uma etapa e escolha outro no calendário.";
 const MIN_FILL_MS = 5_000;
 
 /**
@@ -255,7 +262,34 @@ export async function submitWholesaleApplication(
           .sort((a, b) => a.id.localeCompare(b.id));
         // voltas = 0: a candidatura esta chegando agora.
         sellerId = donaDoRodizio(rodizioIndice, 0, ativas)?.id ?? null;
+
+        // ...MAS O RODIZIO PASSA A VEZ quando a sorteada esta ocupada no
+        // horario escolhido. O calendario do formulario mostra a UNIAO da
+        // equipe (o link geral nao tem dona ate aqui), entao "08:30 livre"
+        // pode ser "livre para a Ana" — e entregar o lead a Bia marcaria em
+        // cima do compromisso dela. Anda na ordem do rodizio, que e a mesma
+        // ordem estavel por id, para nao desequilibrar a fila.
+        if (v.clean.presentationAt && sellerId) {
+          // Const porque `rodizioIndice` e `let`: dentro do callback abaixo o
+          // TypeScript perde o estreitamento de "nao e nulo".
+          const indice = rodizioIndice;
+          const fila = ativas
+            .map((_, i) => donaDoRodizio(indice, i, ativas)?.id)
+            .filter((id): id is string => typeof id === "string");
+          const chave = chaveDoDia(v.clean.presentationAt);
+          const livres = await livresNoSlot(fila, chave, horaDaApresentacao(v.clean.presentationAt));
+          sellerId = fila.find((id) => livres.includes(id)) ?? null;
+          if (sellerId === null) return actionError(SLOT_OCUPADO);
+        }
       }
+    } else if (v.clean.presentationAt && sellerId) {
+      // COM `?r=`, a dona e fixa: a lojista escolheu aquela vendedora, e o
+      // calendario mostrou a agenda DELA. Repassar aqui entregaria o lead a
+      // outra pessoa sem que ninguem tenha pedido. Resta recusar o horario —
+      // so acontece se alguem o tomou entre a tela e o envio.
+      const chave = chaveDoDia(v.clean.presentationAt);
+      const livres = await livresNoSlot([sellerId], chave, horaDaApresentacao(v.clean.presentationAt));
+      if (livres.length === 0) return actionError(SLOT_OCUPADO);
     }
   } catch (err) {
     console.error("[atacado] falha ao carregar as vendedoras candidatas:", err);
@@ -362,11 +396,25 @@ export async function submitWholesaleApplication(
         data: {
           userId: sellerId,
           title: texto.titulo,
+          // O DIA DA APRESENTAÇÃO, e não o de hoje: desde 02/12/2026 a Agenda
+          // de Tarefas é um calendário, e é esta linha que põe o card na célula
+          // certa. Antes da coluna existir, o compromisso de daqui a duas
+          // semanas nascia no quadro de hoje — ver `textosDaApresentacao`.
+          //
+          // `v.clean.presentationAt` é o instante já ancorado no fuso do
+          // negócio pela validação; `chaveDoDia` o lê no mesmo fuso, então o
+          // dia aqui é o dia que a lojista escolheu, não o dia UTC dele.
+          scheduledOn: instanteDoDia(chaveDoDia(v.clean.presentationAt)),
           startTime: texto.horario,
           category: texto.categoria,
           notes: texto.notas,
           status: "A_FAZER",
           position: (min._min.position ?? 0) - 1,
+          // O vinculo que faz a purga da LGPD levar o card junto: ele guarda
+          // nome e telefone nas notas. Tambem e o que o indice unico parcial
+          // usa para proibir duas candidaturas no mesmo horario da mesma
+          // vendedora sem proibir duas tarefas manuais no mesmo minuto.
+          leadId,
         },
       });
       await prisma.notification.create({

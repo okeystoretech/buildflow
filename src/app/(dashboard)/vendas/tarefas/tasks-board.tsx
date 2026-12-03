@@ -3,50 +3,100 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Plus, Clock, Tag, Pencil, Trash2, ChevronLeft, ChevronRight, X,
+  Plus, CalendarDays, Clock, Tag, Pencil, Trash2, ChevronLeft, ChevronRight, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { APRESENTACAO, STATUS_META } from "@/lib/agenda";
+import { cn } from "@/lib/utils";
 
 export type TaskStatus = "A_FAZER" | "FAZENDO" | "CONCLUIDA";
+
+/**
+ * Quantos cartões a coluna mostra antes de rolar por dentro: QUATRO, a pedido
+ * do dono. Sem teto uma coluna com trinta tarefas empurrava as outras duas
+ * para fora da tela e obrigava a rolar a página inteira para ler "Concluída".
+ *
+ * O número vem medido no navegador em 03/12/2026: o cartão vai de 155px (sem
+ * observação) a 192px (com as duas linhas que o `line-clamp-2` abaixo
+ * permite), e o `gap-2` são 8px. O teto é o do cartão ALTO — 4 × 192 + 3 × 8
+ * = 792px ≈ 49.5rem — para que quatro caibam inteiros no pior caso; medido
+ * pelo cartão baixo, uma coluna de cartões com observação mostraria três e um
+ * pedaço. Em `rem` e não em `px` porque quem aumenta a fonte do sistema
+ * aumenta o cartão junto.
+ *
+ * shortcut: é altura, não contagem — com cartões baixos cabem quatro inteiros
+ * e um pedaço do quinto, que é justamente o que avisa que há mais. Se o dono
+ * quiser quatro EXATOS em qualquer caso, medir os filhos no cliente
+ * (ResizeObserver) em vez de fixar o teto.
+ */
+const ALTURA_DA_COLUNA = "max-h-[49.5rem]";
 
 export interface TaskCard {
   id: string;
   title: string;
+  /** O dia da tarefa, "AAAA-MM-DD". Ver `DailyTask.scheduledOn`. */
+  scheduledOn: string;
   startTime: string | null;
   endTime: string | null;
   category: string | null;
   notes: string | null;
   status: TaskStatus;
   ownerName: string | null; // preenchido só para a Gestão
+  /** Nasceu de uma candidatura do formulário público (`DailyTask.leadId`). */
+  deCandidatura: boolean;
 }
 
-// Colunas do quadro (ordem e rótulos). Cores por etapa.
-const COLUMNS: { status: TaskStatus; label: string; header: string; dot: string }[] = [
-  { status: "A_FAZER",   label: "A Fazer",   header: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/40", dot: "bg-slate-500" },
-  { status: "FAZENDO",   label: "Fazendo",   header: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40", dot: "bg-amber-500" },
-  { status: "CONCLUIDA", label: "Concluída", header: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40", dot: "bg-emerald-500" },
-];
+// Colunas do quadro. Rótulo e cores vêm de `STATUS_META`, que o CALENDÁRIO
+// também usa: as duas vistas desenham a mesma etapa, e com dois mapas
+// "Fazendo" seria âmbar numa e outra coisa na outra sem ninguém notar.
+const COLUMNS: { status: TaskStatus; label: string; header: string; dot: string }[] = (
+  ["A_FAZER", "FAZENDO", "CONCLUIDA"] as const
+).map((status) => ({
+  status,
+  label: STATUS_META[status].label,
+  header: STATUS_META[status].chip,
+  dot: STATUS_META[status].ponto,
+}));
 
 const ORDER: TaskStatus[] = ["A_FAZER", "FAZENDO", "CONCLUIDA"];
 
 interface FormState {
   id?: string;
   title: string;
+  scheduledOn: string;
   startTime: string;
   endTime: string;
   category: string;
   notes: string;
 }
 
-const EMPTY_FORM: FormState = { title: "", startTime: "", endTime: "", category: "", notes: "" };
+// O dia nasce em HOJE, que vem do servidor: `new Date()` no navegador usaria o
+// fuso de quem olha, e um celular em outro fuso criaria a tarefa na véspera.
+const emptyForm = (hoje: string): FormState => ({
+  title: "",
+  scheduledOn: hoje,
+  startTime: "",
+  endTime: "",
+  category: "",
+  notes: "",
+});
 
-export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?: boolean }) {
+export function TasksBoard({
+  cards,
+  canManage,
+  hoje,
+}: {
+  cards: TaskCard[];
+  canManage?: boolean;
+  /** "AAAA-MM-DD" no fuso do negócio, calculado no servidor. */
+  hoje: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<FormState>(emptyForm(hoje));
 
   const byStatus = useMemo(() => {
     const map: Record<TaskStatus, TaskCard[]> = { A_FAZER: [], FAZENDO: [], CONCLUIDA: [] };
@@ -55,7 +105,7 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
   }, [cards]);
 
   function openCreate() {
-    setForm(EMPTY_FORM);
+    setForm(emptyForm(hoje));
     setError(null);
     setFormOpen(true);
   }
@@ -64,6 +114,7 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
     setForm({
       id: card.id,
       title: card.title,
+      scheduledOn: card.scheduledOn,
       startTime: card.startTime ?? "",
       endTime: card.endTime ?? "",
       category: card.category ?? "",
@@ -80,6 +131,7 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
       const mod = await import("@/lib/actions/tasks");
       const payload = {
         title: form.title,
+        scheduledOn: form.scheduledOn,
         startTime: form.startTime,
         endTime: form.endTime,
         category: form.category,
@@ -88,7 +140,7 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
       const res = form.id
         ? await mod.updateTask({ ...payload, id: form.id })
         : await mod.createTask(payload);
-      if (res.ok) { setFormOpen(false); setForm(EMPTY_FORM); router.refresh(); }
+      if (res.ok) { setFormOpen(false); setForm(emptyForm(hoje)); router.refresh(); }
       else setError(res.error);
     });
   }
@@ -144,11 +196,19 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
                 <span className="font-data rounded-full bg-background/60 px-1.5 text-[11px]">{list.length}</span>
               </div>
 
-              <div className="flex flex-col gap-2">
+              {/* `relative` NÃO é enfeite: sem ele a coluna rola por dentro
+                  mas os cartões recortados (que entram com `animate-fade-in-up`)
+                  continuam contando para a área rolável do DOCUMENTO, e a
+                  página ganha centenas de pixels de nada embaixo do rodapé.
+                  Mesma razão do quadro de Acompanhamento.
+                  `-mr-1 pr-1`: a barra fica ao lado da sombra do cartão, não
+                  por cima dela. */}
+              <div className={cn("kanban-scroll relative -mr-1 flex flex-col gap-2 overflow-y-auto pr-1", ALTURA_DA_COLUNA)}>
                 {list.map((card) => (
                   <TaskItem
                     key={card.id}
                     card={card}
+                    hoje={hoje}
                     canManage={canManage}
                     pending={pending}
                     onEdit={() => openEdit(card)}
@@ -179,6 +239,14 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
             <Field label="Título">
               <Input placeholder="Ex: Ligar para cliente X"
                 value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} autoFocus />
+            </Field>
+
+            {/* O DIA é obrigatório desde que a tela virou calendário: tarefa
+                sem dia não tem célula onde aparecer. Primeiro campo depois do
+                título porque é a pergunta seguinte — "quando?". */}
+            <Field label="Dia">
+              <Input type="date" value={form.scheduledOn}
+                onChange={(e) => setForm({ ...form, scheduledOn: e.target.value })} />
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
@@ -219,9 +287,10 @@ export function TasksBoard({ cards, canManage }: { cards: TaskCard[]; canManage?
 }
 
 function TaskItem({
-  card, canManage, pending, onEdit, onDelete, onLeft, onRight,
+  card, hoje, canManage, pending, onEdit, onDelete, onLeft, onRight,
 }: {
   card: TaskCard;
+  hoje: string;
   canManage?: boolean;
   pending: boolean;
   onEdit: () => void;
@@ -233,9 +302,20 @@ function TaskItem({
   const horario = card.startTime || card.endTime
     ? `${card.startTime ?? "?"}${card.endTime ? ` – ${card.endTime}` : ""}`
     : null;
+  // O DIA no card do quadro: o quadro mostra a fila inteira, de qualquer data,
+  // e sem esta linha "Retornar as 4 cotações" podia ser de hoje ou de outubro.
+  // Era essa cegueira que obrigava a apresentação a escrever a data no título.
+  const dia = card.scheduledOn === hoje ? "Hoje" : card.scheduledOn.split("-").reverse().join("/");
 
   return (
-    <div className="card-hover rounded-xl border border-border bg-card p-3 shadow-sm animate-fade-in-up">
+    <div
+      className={cn(
+        "card-hover rounded-xl border border-border bg-card p-3 shadow-sm animate-fade-in-up",
+        // No quadro a coluna já diz a etapa, então o azul não disputa com ela:
+        // aqui ele só separa o compromisso com lojista do lembrete da casa.
+        card.deCandidatura && APRESENTACAO.borda,
+      )}
+    >
       <div className="mb-1 flex items-start justify-between gap-2">
         <p className="text-sm font-semibold leading-snug">{card.title}</p>
         {canManage && (
@@ -253,16 +333,26 @@ function TaskItem({
       </div>
 
       <div className="space-y-1 text-xs text-muted-foreground">
-        {horario && (
-          <p className="flex items-center gap-1.5"><Clock className="h-3 w-3 shrink-0" /> {horario}</p>
-        )}
+        <p className="flex items-center gap-1.5">
+          <CalendarDays className="h-3 w-3 shrink-0" />
+          <span className={cn(card.scheduledOn === hoje && "font-semibold text-foreground")}>{dia}</span>
+          {horario && (
+            <>
+              <Clock className="ml-1 h-3 w-3 shrink-0" /> {horario}
+            </>
+          )}
+        </p>
         {card.category && (
           <p className="flex items-center gap-1.5">
             <Tag className="h-3 w-3 shrink-0" />
             <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-foreground/70">{card.category}</span>
           </p>
         )}
-        {card.notes && <p className="whitespace-pre-wrap leading-snug">{card.notes}</p>}
+        {/* `line-clamp-2` como no card do Cronograma: observação é texto livre,
+            e uma com dez linhas sozinha passava do teto da coluna — "quatro
+            cartões visíveis" viraria um. O texto inteiro está na ficha, a um
+            clique. */}
+        {card.notes && <p className="line-clamp-2 whitespace-pre-wrap leading-snug">{card.notes}</p>}
         {card.ownerName && (
           <p className="pt-0.5 text-[10px] italic text-muted-foreground/70">por {card.ownerName}</p>
         )}

@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  CalendarCheck,
   CheckCircle2,
   Clock,
   Inbox,
@@ -404,7 +405,7 @@ export function AnaliseClientesPainel({
       {/* Linha 2 — destaques. As DUAS taxas vêm juntas e na ordem em que se
           lê o funil: converter é mais difícil que aprovar, e lado a lado a
           distância entre os dois números é a informação. */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi
           icon={<ShoppingBag className="h-5 w-5" />}
           chip="bg-emerald-800/15 text-emerald-800 dark:text-emerald-200"
@@ -466,6 +467,43 @@ export function AnaliseClientesPainel({
             hint={r.recentes[0]?.contactName ?? "—"}
           />
         )}
+        {/* APRESENTAÇÕES. O número grande é o de CONFIRMADAS, não o de
+            agendadas (decisão do dono, 02/12/2026): agendar não é comparecer, e
+            o cartão existe para dizer quantas visitas a equipe realmente tem.
+
+            O AGENDADO VAI NA DICA, e não num sexto cartão: são duas leituras do
+            mesmo compromisso, e lado a lado a distância entre os dois números é
+            a informação — mesmo arranjo das duas taxas no começo desta linha.
+
+            RÓTULO "Confirmadas", e não "Apresentações confirmadas": com seis
+            cartões na linha, o rótulo longo era CORTADO pelo `truncate` e a
+            tela dizia "Apresentações confirma…" (visto no navegador em
+            02/12/2026). O substantivo desceu para a dica, que é onde ainda
+            cabe — tirar o `truncate` deste cartão o deixaria mais alto que os
+            cinco vizinhos e desalinharia a linha inteira.
+
+            AZUL, e é a cor que a apresentação vai ter no card da Agenda
+            Comercial: a mesma coisa não pode ter duas cores em duas telas.
+
+            Este número SÓ SOBE. Ele conta `presentationConfirmed === true`, e
+            uma apresentação recém-agendada é nula, não falsa — ver
+            `contagemDeApresentacoes`. Enquanto o fluxo do vídeo não existir ele
+            fica em zero com a dica cheia, e isso é correto: ninguém confirmou
+            porque ninguém perguntou ainda. */}
+        <Kpi
+          icon={<CalendarCheck className="h-5 w-5" />}
+          chip="bg-sky-500/15 text-sky-600 dark:text-sky-400"
+          valor={r.confirmadas}
+          corValor="text-sky-700 dark:text-sky-300"
+          label="Confirmadas"
+          hint={
+            r.agendaram === 0
+              ? "nenhuma apresentação agendada"
+              // Plural escrito, e não o "(s)" que os outros cartões usam:
+              // "apresentação(ões)" é feio o bastante para a pessoa parar nele.
+              : `de ${r.agendaram} ${r.agendaram === 1 ? "apresentação" : "apresentações"}`
+          }
+        />
       </div>
 
       {/* Linha 3 — distribuições. O painel "Status das análises" (barra

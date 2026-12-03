@@ -71,6 +71,8 @@ export interface LeadAnswers {
   wantsPresentation: boolean | null;
   /** Já formatado no fuso do negócio pela página. */
   presentationLabel: string | null;
+  /** Três estados: nulo é "ninguém perguntou ainda" — ver o schema. */
+  presentationConfirmed: boolean | null;
 
   // --- Seção 4: Validação Cadastro ---
   cnpj: string;

@@ -81,6 +81,7 @@ model User {
   salesGoals            SalesGoal[]
   rankAdjustments       RankAdjustment[]
   dailyTasks            DailyTask[]
+  apresentacaoVideos    WholesaleVideo[]
   // "Lojas de Origem" atreladas ao usuario (max 2, validado na action).
   // Usado por VENDAS para escopo de criacao e por quem opera o fluxo por loja.
   originStores          OriginStore[]        @relation("UserOriginStores")
@@ -986,7 +987,26 @@ model DailyTask {
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId    String
   title     String
-  // Horarios do dia em texto "HH:MM" (simples; a tarefa e do dia corrente).
+
+  /// O DIA da tarefa: meia-noite no fuso do negocio, como `FollowUp.heldOn`
+  /// (ver `instanteNoFuso` em src/lib/rank-window.ts). `new Date("2026-12-02")`
+  /// cairia em 01/12 as 21:00 de Brasilia e a tarefa apareceria na vespera.
+  ///
+  /// NASCEU EM 02/12/2026, quando o quadro virou CALENDARIO. Ate ali o modelo
+  /// nao tinha data nenhuma — era um kanban do "dia corrente", e uma tarefa
+  /// marcada para daqui a duas semanas aparecia hoje. Era essa falta que
+  /// obrigava a apresentacao agendada a escrever a data DENTRO do titulo do
+  /// card (ver o `shortcut:` em src/lib/wholesale-presentation.ts), e e essa
+  /// falta que esta coluna fecha.
+  ///
+  /// NOT NULL com backfill: a migracao atribui a cada tarefa antiga o dia em
+  /// que ela foi criada, que e exatamente o que o modelo antigo queria dizer.
+  /// Anulavel abriria "tarefa sem dia" numa tela cuja unidade E o dia — ela
+  /// nao teria celula onde aparecer e sumiria da vista sem erro nenhum.
+  scheduledOn DateTime
+
+  // Horarios do dia em texto "HH:MM". A hora POSICIONA o card na grade de
+  // semana e dia; sem ela o card vai para a faixa "Sem horario", no topo.
   startTime String?
   endTime   String?
   category  String?
@@ -994,11 +1014,38 @@ model DailyTask {
   status    TaskStatus @default(A_FAZER)
   // Ordem manual dentro da coluna (para reordenacao futura; menor = topo).
   position  Int        @default(0)
+
+  /// A CANDIDATURA que gerou este card, quando ele nasceu de uma. NULL na
+  /// tarefa que a vendedora escreveu a mao, que e a maioria.
+  ///
+  /// `onDelete: Cascade` nao e detalhe: o card guarda NOME e TELEFONE da
+  /// lojista nas notas, e a LGPD (Art. 16) manda apagar a candidatura depois
+  /// de 90 dias. Sem este vinculo o card sobreviveria a exclusao do lead,
+  /// carregando os dados pessoais que o expurgo existe para apagar.
+  ///
+  /// E tambem o que o indice unico parcial abaixo usa para separar o card de
+  /// candidatura da tarefa manual.
+  lead   WholesaleLead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId String?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
   @@index([userId, status])
   @@index([createdAt])
+  /// O calendario sempre pergunta por um RECORTE de dias de uma pessoa: e o
+  /// indice que a tela usa em toda carga. Mesma razao do `@@index([scheduledAt])`
+  /// em ContentPost.
+  @@index([userId, scheduledOn])
+  @@index([scheduledOn])
+  @@index([leadId])
+  /// NAO DECLARADO AQUI: o indice UNICO PARCIAL
+  /// "DailyTask_apresentacao_slot_key" em (userId, scheduledOn, startTime)
+  /// WHERE "leadId" IS NOT NULL, criado em SQL na migracao
+  /// 20261203_apresentacao_slot_unico. O Prisma nao sabe escrever indice
+  /// parcial, e parcial e o ponto: duas lojistas nao podem levar o mesmo
+  /// horario da mesma vendedora, mas a vendedora continua podendo escrever
+  /// duas tarefas suas no mesmo minuto. Precedente: a SEQUENCE
+  /// `wholesale_rodizio_seq` e o indice parcial de `rodizioIndice`.
 }
 
 // ===========================================================================
@@ -1397,6 +1444,40 @@ enum WholesaleBrand {
   LOV_CLUB
 }
 
+/// O VIDEO DE APRESENTACAO DE UMA VENDEDORA, POR MARCA.
+///
+/// O WhatsApp nao aceita arquivo por link (`wa.me` so leva texto), entao a
+/// vendedora anexa o video a mao na conversa. O que o sistema faz e guardar o
+/// video dela UMA VEZ por marca, em vez de ela reenviar o mesmo arquivo a cada
+/// lojista — foi exatamente o que o dono pediu.
+///
+/// POR VENDEDORA, e nao por marca sozinha: a apresentacao e a conversa dela
+/// com a lojista, e um video institucional unico apagaria a diferenca entre
+/// quem vende a OKEY e quem vende a LOV. Quem trabalha as duas marcas tem dois
+/// videos, que e o que `@@unique([userId, brand])` diz.
+///
+/// O ARQUIVO em si vive em UPLOAD_DIR/apresentacao e e servido por
+/// /api/uploads, atras de sessao e da mesma permissao da fila de atacado.
+model WholesaleVideo {
+  id     String         @id @default(cuid())
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+  brand  WholesaleBrand
+
+  /// Caminho RELATIVO dentro de UPLOAD_DIR, como "apresentacao/<uuid>.mp4".
+  /// Relativo porque o volume muda de lugar entre maquina e servidor.
+  path      String
+  sizeBytes Int
+  mimeType  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// UM video por vendedora por marca. Substituir e sobrescrever esta linha —
+  /// e o que faz o campo ser "definir o video", e nao "acumular videos".
+  @@unique([userId, brand])
+}
+
 // Quatro status, da aba "Modal com as respostas" da planilha. NÃO existe
 // "solicitar ajustes" (decisão 6): a especificação escrita citava esse estado,
 // a planilha não — e é a planilha que manda no conteúdo.
@@ -1558,6 +1639,25 @@ model WholesaleLead {
   /// par, e é esta data que vira a tarefa da vendedora.
   presentationAt DateTime?
 
+  /// A cliente CONFIRMOU que vem à apresentação.
+  ///
+  /// TRÊS ESTADOS, pelo mesmo motivo da `wantsPresentation` acima: nulo é
+  /// "ninguém perguntou ainda", `false` é "ela disse que não vem". Um booleano
+  /// de dois estados faria toda apresentação recém-agendada afirmar que a
+  /// cliente recusou — e é exatamente este campo que o KPI do painel conta, de
+  /// modo que a mentira apareceria como número, não como texto.
+  ///
+  /// Só faz sentido com `presentationAt` preenchido: quem não agendou não
+  /// confirma. Não há CHECK no banco porque a única escrita é a da vendedora no
+  /// card da apresentação, que só existe quando há data.
+  ///
+  /// shortcut: não guarda QUANDO nem QUEM confirmou. Trocar por data + autor
+  /// se a confirmação precisar de auditoria — o diário desta candidatura
+  /// (`WholesaleLeadEvent`) não serve sem migração, porque o CHECK
+  /// `evento_e_status_ou_compra` exige que todo evento seja de status ou de
+  /// compra.
+  presentationConfirmed Boolean?
+
   // --- Seção 4: Validação Cadastro ---
   /// Só dígitos (14). SEM @unique: a repetição é informação, não erro — é ela
   /// que alimenta o aviso da decisão 9.
@@ -1592,6 +1692,9 @@ model WholesaleLead {
   rodizioIndice Int?
 
   events WholesaleLeadEvent[]
+  /// O card da apresentacao na agenda da vendedora. Existe para o `Cascade`
+  /// levar o card junto quando a candidatura e apagada — ver `DailyTask.lead`.
+  tasks  DailyTask[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -10,8 +10,21 @@ const horaOpcional = z
 
 export const TASK_STATUSES = ["A_FAZER", "FAZENDO", "CONCLUIDA"] as const;
 
+// O DIA da tarefa, "AAAA-MM-DD". Obrigatório desde que o quadro virou
+// calendário: tarefa sem dia não tem célula onde aparecer, e some da tela sem
+// erro nenhum. A action converte para meia-noite no fuso do negócio.
+//
+// O regex confere a FORMA; o calendário do dia 31 de fevereiro ainda passaria
+// por aqui, e quem o recusa é `diaValido` na action — lá existe a conversão
+// que sabe dizer se a data existe de verdade.
+const diaObrigatorio = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Escolha o dia da tarefa.");
+
 export const createTaskSchema = z.object({
   title: z.string().trim().min(1, "Título obrigatório.").max(200, "Título muito longo."),
+  scheduledOn: diaObrigatorio,
   startTime: horaOpcional,
   endTime: horaOpcional,
   category: z.string().trim().max(60, "Categoria muito longa.").optional()

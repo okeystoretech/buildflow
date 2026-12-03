@@ -9,6 +9,7 @@ import {
   textosDaApresentacao,
   dataDaApresentacao,
   horaDaApresentacao,
+  rotuloDeAgendamento,
 } from "../../src/lib/wholesale-presentation";
 
 let falhas = 0;
@@ -40,11 +41,11 @@ const t = textosDaApresentacao({
   quando: QUANDO,
 });
 
-// A DATA TEM DE ESTAR NO TÍTULO. `DailyTask` não tem coluna de data e o quadro
-// não filtra por dia: sem ela, um compromisso de daqui a duas semanas aparece
-// hoje mostrando só "14:30", e a vendedora lê como hoje.
-check("título traz a data", t.titulo.includes("10/03/2027"), true);
-check("título traz a hora", t.titulo.includes("14:30"), true);
+// A DATA NÃO PODE ESTAR NO TÍTULO. Quem guarda o dia é `DailyTask.scheduledOn`,
+// e quem o mostra é a célula do calendário (ou a linha de data do card no
+// quadro). Repetida aqui, ela empurra o NOME para fora da célula.
+check("título não repete a data", t.titulo.includes("10/03/2027"), false);
+check("título não repete a hora", t.titulo.includes("14:30"), false);
 check("título traz o nome, sem os espaços da digitação", t.titulo.includes("— Ana Souza"), true);
 check("título não guarda espaço em branco da borda", t.titulo, t.titulo.trim());
 
@@ -65,6 +66,78 @@ for (const [nome, texto] of [["notificação", t.notificacao], ["push", t.push]]
   check(`${nome} diz o dia`, texto.includes("10/03/2027"), true);
   check(`${nome} diz a hora`, texto.includes("14:30"), true);
 }
+
+// --- a coluna "Agendou" da fila -------------------------------------------
+// O caso que importa: NULO NAO E "NAO". Candidatura importada de planilha e
+// toda candidatura anterior a 12/11/2026 tem nulo nas tres colunas, e escrever
+// "Nao" ali seria a tela afirmando a analista uma recusa que a lojista nunca
+// deu. E o mesmo motivo de `wantsPresentation` ser anulavel no schema.
+check(
+  "ninguem perguntou vira travessao, nunca Nao",
+  rotuloDeAgendamento({
+    presentationLabel: null,
+    presentationConfirmed: null,
+    wantsPresentation: null,
+  }),
+  { texto: "—", confirmada: false },
+);
+check(
+  "quem recusou mostra Nao",
+  rotuloDeAgendamento({
+    presentationLabel: null,
+    presentationConfirmed: null,
+    wantsPresentation: false,
+  }),
+  { texto: "Não", confirmada: false },
+);
+// "Sim" sem data nao pode virar "Sim": afirmaria um compromisso sem hora.
+check(
+  "disse sim e nao marcou hora nao afirma compromisso",
+  rotuloDeAgendamento({
+    presentationLabel: null,
+    presentationConfirmed: null,
+    wantsPresentation: true,
+  }),
+  { texto: "Sem data", confirmada: false },
+);
+// Havendo data, ela e o fato — e a marca so aparece com `true`.
+check(
+  "agendada e ainda nao confirmada mostra a data sem marca",
+  rotuloDeAgendamento({
+    presentationLabel: "15/12/2026 às 14:00",
+    presentationConfirmed: null,
+    wantsPresentation: true,
+  }),
+  { texto: "15/12/2026 às 14:00", confirmada: false },
+);
+check(
+  "confirmada mostra a data com marca",
+  rotuloDeAgendamento({
+    presentationLabel: "15/12/2026 às 14:00",
+    presentationConfirmed: true,
+    wantsPresentation: true,
+  }),
+  { texto: "15/12/2026 às 14:00", confirmada: true },
+);
+check(
+  "a cliente disse que nao vem: a data fica, a marca nao",
+  rotuloDeAgendamento({
+    presentationLabel: "15/12/2026 às 14:00",
+    presentationConfirmed: false,
+    wantsPresentation: true,
+  }),
+  { texto: "15/12/2026 às 14:00", confirmada: false },
+);
+// A data vence a resposta incoerente ao lado: ha compromisso marcado.
+check(
+  "data com resposta incoerente ao lado ainda mostra a data",
+  rotuloDeAgendamento({
+    presentationLabel: "15/12/2026 às 14:00",
+    presentationConfirmed: null,
+    wantsPresentation: false,
+  }),
+  { texto: "15/12/2026 às 14:00", confirmada: false },
+);
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);

@@ -217,6 +217,10 @@ for (const [nome, entrada] of [
 function daquiAMeses(meses: number, hora = "14:30"): string {
   const d = new Date();
   d.setMonth(d.getMonth() + meses);
+  // Empurra para o proximo dia util: desde 03/12/2026 a validacao recusa
+  // sabado e domingo, e "hoje + 1 mes" cai em fim de semana em dois meses de
+  // cada sete — a checagem falharia conforme a data em que fosse rodada.
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${hora}`;
 }
@@ -313,13 +317,50 @@ check(
   true,
 );
 check(
+  // 12/10/2028 e uma QUINTA e 10:30 e um slot da grade: desde 03/12/2026 a
+  // validacao tambem recusa horario fora da grade, entao um "10:00" aqui
+  // passaria a falhar pelo motivo errado e o teto de 24 meses ficaria sem
+  // checagem nenhuma.
   "23 meses à frente: passa",
-  "quando" in validarApresentacao("2028-10-12T10:00", agora),
+  "quando" in validarApresentacao("2028-10-12T10:30", agora),
   true,
 );
 check(
+  // 09:30 em Sao Paulo e exatamente o "agora" de 12:30 UTC — slot da grade, e
+  // o que esta em jogo aqui e a tolerancia de 60s do passado.
   "o minuto corrente ainda vale",
-  "quando" in validarApresentacao("2026-11-12T09:00", agora),
+  "quando" in validarApresentacao("2026-11-12T09:30", new Date("2026-11-12T12:30:00.000Z")),
+  true,
+);
+
+// --- a grade do Comercial, conferida no servidor ---------------------------
+// A PORTA DOS FUNDOS QUE ISTO FECHA: o calendario do formulario so oferece dia
+// util e horario cheio da grade, mas quem manda o POST direto nao passa por
+// ele. Antes destas linhas, "domingo as 03:40" nascia como tarefa na agenda da
+// vendedora, calado.
+check(
+  "domingo, ainda que em horario de grade: recusa",
+  "error" in validarApresentacao("2026-11-15T14:30", agora),
+  true,
+);
+check(
+  "sabado: recusa",
+  "error" in validarApresentacao("2026-11-14T14:30", agora),
+  true,
+);
+check(
+  "dia util fora da grade: recusa",
+  "error" in validarApresentacao("2026-11-12T14:00", agora),
+  true,
+);
+check(
+  "o horario do almoco: recusa",
+  "error" in validarApresentacao("2026-11-12T11:30", agora),
+  true,
+);
+check(
+  "dia util dentro da grade: passa",
+  "quando" in validarApresentacao("2026-11-12T14:30", agora),
   true,
 );
 

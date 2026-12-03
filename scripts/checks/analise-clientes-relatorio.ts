@@ -171,6 +171,12 @@ function textoVisivel(b: Buffer): string {
 const resumo: ResumoDoAtacado = {
   total: 40,
   temposPorVendedora: [],
+  // O relatorio em PDF NAO mostra apresentacao: o pedido de 02/12/2026 foi um
+  // cartao na tela. Ficam aqui porque o tipo e o mesmo, e com valor nao-zero de
+  // proposito — se algum dia o PDF passar a imprimi-las, a checagem que contar
+  // "4" ou "12" encontra numero para contar em vez de zero.
+  agendaram: 12,
+  confirmadas: 4,
   porStatus: [
     { status: "EM_ANALISE", total: 9 },
     { status: "APROVADO", total: 22 },

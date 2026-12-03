@@ -304,6 +304,21 @@ export interface ResumoDoAtacado {
   conversao: number;
   /** Quantas já compraram. É o numerador da conversão. */
   comprou: number;
+  /**
+   * Quantas escolheram data e hora para a apresentação no formulário.
+   *
+   * Mesmo recorte de todo número desta tela — período, marca, UF, cidade e o
+   * escopo do ator —, porque sai do MESMO `where`.
+   */
+  agendaram: number;
+  /**
+   * Destas, quantas a cliente CONFIRMOU que vem.
+   *
+   * É o NÚMERO GRANDE do cartão, por decisão do dono (02/12/2026): agendar não
+   * é comparecer. Ele só sobe, porque conta `presentationConfirmed === true` e
+   * mais nada — ver `contagemDeApresentacoes`.
+   */
+  confirmadas: number;
 }
 
 const VAZIO: ResumoDoAtacado = {
@@ -325,6 +340,8 @@ const VAZIO: ResumoDoAtacado = {
   aprovadas: 0,
   conversao: 0,
   comprou: 0,
+  agendaram: 0,
+  confirmadas: 0,
 };
 
 const dataCurta = (d: Date) =>
@@ -354,6 +371,39 @@ export function escopoDoAtor(actor: WholesaleActor): Prisma.WholesaleLeadWhereIn
  */
 export function taxaDeConversao(numerador: number, total: number): number {
   return total === 0 ? 0 : Math.round((numerador / total) * 1000) / 10;
+}
+
+export interface ContagemDeApresentacoes {
+  agendaram: number;
+  confirmadas: number;
+}
+
+/**
+ * Agendadas e confirmadas, lidas do `groupBy` por `presentationConfirmed`.
+ *
+ * UMA consulta para os dois números, e não duas contagens: as linhas são as
+ * mesmas (as que têm `presentationAt`) e o que muda é só qual balde se soma.
+ *
+ * SÓ `true` CONTA COMO CONFIRMADA. O campo tem TRÊS estados (ver o schema), e
+ * o balde `null` — "ninguém perguntou ainda" — é o maior de todos enquanto o
+ * fluxo do vídeo não existir. Um `!== false` aqui contaria toda apresentação
+ * recém-agendada como confirmada, e o cartão nasceria inflado sem nada na tela
+ * para denunciar.
+ *
+ * PURA e exportada para ser conferida por script, como `agrupaPorMotivo`: são
+ * três baldes, dois somam de um jeito e um do outro, e um erro aqui não derruba
+ * tela nenhuma — só mostra um número errado, que é o pior jeito de falhar.
+ */
+export function contagemDeApresentacoes(
+  linhas: { presentationConfirmed: boolean | null; _count: { _all: number } }[],
+): ContagemDeApresentacoes {
+  let agendaram = 0;
+  let confirmadas = 0;
+  for (const l of linhas) {
+    agendaram += l._count._all;
+    if (l.presentationConfirmed === true) confirmadas += l._count._all;
+  }
+  return { agendaram, confirmadas };
 }
 
 /**
@@ -930,6 +980,7 @@ export async function resumoDoAtacado(
     recentesRaw,
     motivoRaw,
     comprou,
+    apresentacoesRaw,
     ufRaw,
     cidadeRaw,
     canalRaw,
@@ -991,6 +1042,22 @@ export async function resumoDoAtacado(
     // status × purchaseState que ninguém mais usa.
     prisma.wholesaleLead.count({
       where: { ...where, purchaseState: WholesalePurchaseState.COMPROU },
+    }),
+    // AGENDADAS x CONFIRMADAS numa consulta só, pelo mesmo motivo do groupBy
+    // por vendedora acima: os dois números saem das mesmas linhas, e o que
+    // muda é qual balde se soma (ver `contagemDeApresentacoes`).
+    //
+    // `presentationAt: { not: null }` e NÃO `wantsPresentation: true`: são duas
+    // perguntas diferentes. A resposta "sim, tenho disponibilidade" sem data
+    // existe na base — é candidatura importada de planilha, que respondeu a
+    // pergunta e nunca escolheu horário. O cartão conta COMPROMISSO MARCADO, e
+    // compromisso sem data não está marcado.
+    //
+    // Herda o `where`, escopo incluído: a vendedora vê as apresentações dela.
+    prisma.wholesaleLead.groupBy({
+      by: ["presentationConfirmed"],
+      where: { ...where, presentationAt: { not: null } },
+      _count: { _all: true },
     }),
     // UF × compra na MESMA consulta, como o groupBy por vendedora: a conversão
     // da praça é compraram ÷ recebidas dali, e separar em duas queries daria
@@ -1147,5 +1214,6 @@ export async function resumoDoAtacado(
     aprovadas,
     conversao,
     comprou,
+    ...contagemDeApresentacoes(apresentacoesRaw),
   };
 }

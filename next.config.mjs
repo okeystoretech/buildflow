@@ -24,7 +24,24 @@ const nextConfig = {
   outputFileTracingExcludes: {
     '**/*': ['./uploads/**', './graphify-out/**', './docs/**', './scripts/**'],
   },
+  // O TETO DO CORPO QUE PASSA PELO PROXY. Sem esta linha o Next 16 corta todo
+  // corpo em 10 MB quando ha middleware (`src/proxy.ts`) no caminho — e CORTA
+  // CALADO: o aviso sai no log do servidor, a rota recebe os primeiros 10 MB
+  // como se fossem o arquivo inteiro e grava um video truncado, que nao abre.
+  // Medido aqui: um envio de 51 MB virou um arquivo de 10485760 bytes com
+  // resposta 200.
+  //
+  // 52mb e o teto do video (50 MB, `MAX_VIDEO_BYTES`) com folga. Isto NAO e a
+  // trava do tamanho: a trava e o contador de bytes da propria rota de upload,
+  // que recusa com 413. Esta linha so impede o corte silencioso antes de a
+  // rota poder contar.
   experimental: {
+    // `proxyClientMaxBodySize`, e nao `middlewareClientMaxBodySize`: o Next
+    // 16 renomeou a chave junto com `middleware.ts` -> `proxy.ts`, e a antiga
+    // so emite aviso de depreciacao. Chave fora de `experimental` e IGNORADA
+    // EM SILENCIO — foi assim que a primeira tentativa de corrigir isto nao
+    // mudou nada.
+    proxyClientMaxBodySize: '52mb',
     serverActions: {
       // Uploads de imagem passam por Server Action; video usa Route Handler.
       bodySizeLimit: '12mb',

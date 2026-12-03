@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { submitWholesaleApplication } from "@/lib/actions/wholesale-apply";
+import { CalendarioApresentacao } from "./calendario-apresentacao";
 import { shrinkImageToBase64 } from "@/lib/client-image";
 import {
   EMAIL_RE,
@@ -688,14 +689,23 @@ export function ApplyForm({
                 }}
               />
               {campos.wantsPresentation === "sim" && (
-                <Campo
-                  campo="presentationAt"
-                  rotulo="Qual data e horário?"
+                <CalendarioApresentacao
                   valor={campos.presentationAt}
-                  onChange={definir}
-                  type="datetime-local"
-                  min={agoraParaCampo()}
-                />
+                  onChange={(v) => definir("presentationAt", v)}
+                  referralCode={referralCode}
+                >
+                  {/* A volta se a agenda nao puder ser lida. O campo cru aceita
+                      qualquer instante, e e o servidor que recusa — mas e melhor
+                      que parar de aceitar candidatura. */}
+                  <Campo
+                    campo="presentationAt"
+                    rotulo="Qual data e horário?"
+                    valor={campos.presentationAt}
+                    onChange={definir}
+                    type="datetime-local"
+                    min={agoraParaCampo()}
+                  />
+                </CalendarioApresentacao>
               )}
             </>
           )}

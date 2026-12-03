@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Inbox } from "lucide-react";
+import { Check, Inbox } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { atorDaFerramenta } from "@/lib/wholesale-actor";
 import { AcessoNegadoAtacado } from "./tabs";
@@ -24,7 +24,11 @@ import { CsvImport } from "@/components/shared/csv-import";
 import { importWholesaleLeadsCsv } from "@/lib/actions/import";
 import { COLUNAS_IMPORT } from "@/lib/wholesale-import";
 import type { DuplicateAlertView, LeadAnswers } from "./decision-modal";
-import { dataDaApresentacao, horaDaApresentacao } from "@/lib/wholesale-presentation";
+import {
+  dataDaApresentacao,
+  horaDaApresentacao,
+  rotuloDeAgendamento,
+} from "@/lib/wholesale-presentation";
 
 /**
  * ANÁLISE DE CLIENTES — a fila de candidaturas a revenda de atacado.
@@ -298,6 +302,7 @@ export default async function AnaliseClientesPage(
         presentationLabel: l.presentationAt
           ? `${dataDaApresentacao(l.presentationAt)} às ${horaDaApresentacao(l.presentationAt)}`
           : null,
+        presentationConfirmed: l.presentationConfirmed,
         cnpj: l.cnpj,
         assistantName: l.assistantName,
         rejectionCode: l.rejectionCode,
@@ -579,6 +584,17 @@ export default async function AnaliseClientesPage(
                   <th className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
                     Compra
                   </th>
+                  {/* AGENDOU vem depois de Compra porque segue a mesma linha
+                      de leitura: chegou, foi aprovada, comprou — e, no meio
+                      disso, marcou apresentação. Antes de Auxiliar, que é
+                      dado interno de quem atendeu, não etapa da candidata.
+
+                      A coluna NÃO substituiu a Auxiliar: ela é o único lugar da
+                      tela que mostra o `assistantName`, e trocar o rótulo
+                      apagaria esse nome da fila sem nada avisar. */}
+                  <th className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
+                    Agendou
+                  </th>
                   <th className="border-r border-border py-2 pl-4 pr-4">Auxiliar</th>
                   {ehGestao && (
                     <th className="border-r border-border py-2 pl-4 pr-4">Vendedora</th>
@@ -589,6 +605,7 @@ export default async function AnaliseClientesPage(
               <tbody>
                 {leads.map((l) => {
                   const respostas = respostasPorLead.get(l.id);
+                  const agendamento = respostas ? rotuloDeAgendamento(respostas) : null;
                   // O motivo da reprovação não fica mais escrito na linha: ele
                   // aparece sob CLIQUE no chip de status (`lead-status-cell.tsx`,
                   // que registra por que é clique e não hover). Numa tela que a
@@ -655,6 +672,36 @@ export default async function AnaliseClientesPage(
                           status={l.status}
                           purchaseState={l.purchaseState}
                         />
+                      </td>
+                      {/* AGENDOU. O texto sai de `rotuloDeAgendamento`, que
+                          decide entre os quatro casos (data, sem data, recusa e
+                          "ninguém perguntou") — ver a função, onde está escrito
+                          por que nulo não pode virar "Não".
+
+                          LÊ DAS RESPOSTAS, e não de `l`: a data já vem dali
+                          formatada no fuso do negócio (ver o comentário em
+                          `presentationLabel` acima), e é a MESMA string que a
+                          ficha e o card da tarefa mostram. Reformatar aqui
+                          criaria uma segunda versão da mesma hora para
+                          divergir. Sem as respostas carregadas a célula fica em
+                          travessão, igual ao nome que não clica. */}
+                      <td className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
+                        {agendamento ? (
+                          <span className="inline-flex items-center gap-1">
+                            {agendamento.texto}
+                            {agendamento.confirmada && (
+                              <>
+                                <Check
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400"
+                                />
+                                <span className="sr-only">A cliente confirmou.</span>
+                              </>
+                            )}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       {/* Exibida em maiúsculas (decisão 19). A action já grava
                           assim; o `uppercase` aqui cobre registro antigo que

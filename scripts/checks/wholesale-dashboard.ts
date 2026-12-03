@@ -20,6 +20,7 @@ import {
   agrupaPorVendedora,
   agruparPorCanal,
   agruparPorCidade,
+  contagemDeApresentacoes,
   mediaDeAcompanhamento,
   mediaDeFuncionarios,
   mediaDeInvestimento,
@@ -401,6 +402,36 @@ check(
   { media: 0, considerados: 0, ignorados: 0 },
 );
 
+// --- apresentacoes ----------------------------------------------------------
+// O balde `null` e o maior de todos enquanto o fluxo do video nao existir: toda
+// apresentacao nasce sem ninguem ter perguntado se a cliente confirma. Contar
+// `!== false` faria o cartao nascer inflado, e e por isso que esta linha existe.
+check(
+  "nulo conta como agendada e NAO como confirmada",
+  contagemDeApresentacoes([{ presentationConfirmed: null, _count: { _all: 7 } }]),
+  { agendaram: 7, confirmadas: 0 },
+);
+check(
+  "quem disse que nao vem conta como agendada e nao como confirmada",
+  contagemDeApresentacoes([{ presentationConfirmed: false, _count: { _all: 3 } }]),
+  { agendaram: 3, confirmadas: 0 },
+);
+// Os tres baldes juntos: agendaram soma todos, confirmadas so o `true`. E a
+// invariante que o cartao mostra ("4 de 12"), e ela nao pode inverter.
+check(
+  "os tres baldes somam agendadas, e so o true soma confirmadas",
+  contagemDeApresentacoes([
+    { presentationConfirmed: null, _count: { _all: 5 } },
+    { presentationConfirmed: true, _count: { _all: 4 } },
+    { presentationConfirmed: false, _count: { _all: 3 } },
+  ]),
+  { agendaram: 12, confirmadas: 4 },
+);
+// Ninguem agendou: zero nos dois, e nao divisao por zero em quem usa o par.
+check("sem apresentacao nenhuma da zero nos dois", contagemDeApresentacoes([]), {
+  agendaram: 0,
+  confirmadas: 0,
+});
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);

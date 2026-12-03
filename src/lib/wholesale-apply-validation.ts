@@ -1,6 +1,7 @@
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import { isValidCnpj, normalizeCnpj } from "@/lib/wholesale-identity";
 import { instanteNoFuso, FUSO_NEGOCIO } from "@/lib/rank-window";
+import { slotValido } from "@/lib/disponibilidade";
 
 /**
  * Validação do formulário público de atacado.
@@ -245,6 +246,18 @@ export function validarApresentacao(
   teto.setMonth(teto.getMonth() + MAX_MESES_A_FRENTE);
   if (quando.getTime() > teto.getTime()) {
     return { error: `Escolha uma data dentro dos próximos ${MAX_MESES_A_FRENTE} meses.` };
+  }
+
+  // A GRADE DO COMERCIAL, conferida aqui e não só na tela. O calendário do
+  // formulário só oferece dia útil e horário cheio da grade, mas quem manda o
+  // POST direto não passa pelo calendário: sem esta linha, "domingo às 03:40"
+  // continuava nascendo como tarefa na agenda da vendedora, calado.
+  //
+  // Só a FORMA (dia útil, horário da grade), que não precisa do banco. A
+  // OCUPAÇÃO muda a cada segundo e é conferida na action, depois de escolhida
+  // a dona — ver `livresNoSlot`.
+  if (!slotValido(`${m[1]}-${m[2]}-${m[3]}`, `${m[4]}:${m[5]}`)) {
+    return { error: "Escolha um dos horários oferecidos no calendário." };
   }
 
   return { quando };

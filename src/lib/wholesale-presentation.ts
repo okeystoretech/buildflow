@@ -1,5 +1,5 @@
 import { FUSO_NEGOCIO } from "@/lib/rank-window";
-import { formatPhone } from "@/lib/phone";
+import { formatPhone, isValidPhone, normalizePhone } from "@/lib/phone";
 import { WHOLESALE_CONTENT } from "@/lib/wholesale-content";
 
 /**
@@ -36,6 +36,54 @@ export function horaDaApresentacao(quando: Date): string {
   }).format(quando);
 }
 
+export interface RotuloDeAgendamento {
+  /** O texto da célula. Nunca vazio. */
+  texto: string;
+  /** Se a marca de confirmada vai ao lado do texto. */
+  confirmada: boolean;
+}
+
+/**
+ * O que a coluna "Agendou" da fila de candidaturas mostra, em QUATRO casos.
+ *
+ * Existe como função pura, e não como ternário na célula, porque os quatro
+ * casos se parecem e três deles vêm de dados ANTIGOS que ninguém tem na frente
+ * ao ler o código:
+ *
+ *   data           -> o compromisso existe. Mostra quando, e a marca de
+ *                     confirmada quando a cliente confirmou.
+ *   sem data, true -> respondeu "sim" e não escolheu horário. Não acontece pelo
+ *                     formulário público (a validação exige o par), mas "Sim"
+ *                     sozinho aqui afirmaria um compromisso que não existe.
+ *   sem data, false-> disse que não tem disponibilidade. "Não" é a resposta
+ *                     dela, e é informação.
+ *   sem data, null -> NINGUÉM PERGUNTOU: candidatura importada de planilha ou
+ *                     anterior a 12/11/2026, quando a pergunta nasceu. Tem de
+ *                     ser travessão, nunca "Não" — seria a tela afirmando à
+ *                     analista uma recusa que a lojista nunca deu, que é o
+ *                     mesmo motivo de `wantsPresentation` ser anulável.
+ *
+ * A DATA VEM PRIMEIRO de propósito: havendo data, ela é o fato, mesmo que a
+ * resposta gravada ao lado esteja incoerente.
+ */
+export function rotuloDeAgendamento(lead: {
+  /** Já formatado no fuso do negócio pela página. */
+  presentationLabel: string | null;
+  presentationConfirmed: boolean | null;
+  wantsPresentation: boolean | null;
+}): RotuloDeAgendamento {
+  if (lead.presentationLabel) {
+    return {
+      texto: lead.presentationLabel,
+      // `=== true` e não truthy: nulo é "ninguém perguntou ainda".
+      confirmada: lead.presentationConfirmed === true,
+    };
+  }
+  if (lead.wantsPresentation === true) return { texto: "Sem data", confirmada: false };
+  if (lead.wantsPresentation === false) return { texto: "Não", confirmada: false };
+  return { texto: "—", confirmada: false };
+}
+
 export interface TextosApresentacao {
   /** Título do card no quadro de Tarefas. */
   titulo: string;
@@ -52,16 +100,19 @@ export interface TextosApresentacao {
 }
 
 /**
- * O título carrega a DATA, e não só o nome.
+ * O título NÃO carrega a data. O card já sabe em que dia está.
  *
- * `DailyTask` guarda `startTime` como "HH:MM" e não tem coluna de data — o
- * quadro é um kanban pessoal, não uma agenda. Uma apresentação marcada para
- * daqui a duas semanas apareceria hoje mostrando só "14:00", e a vendedora
- * leria como "hoje às 14:00". A data no título é o que impede o card de
- * mentir enquanto o modelo não tiver um campo próprio.
+ * Carregou até 02/12/2026, como remendo: `DailyTask` não tinha coluna de data,
+ * o quadro era um kanban do dia corrente, e uma apresentação marcada para
+ * daqui a duas semanas aparecia HOJE mostrando só "14:00". Escrever a data no
+ * título era o único jeito de o card não mentir.
  *
- * shortcut: data no título em vez de coluna `date` em DailyTask; trocar
- * quando o quadro virar agenda de verdade (com filtro por dia).
+ * `DailyTask.scheduledOn` acabou com isso: no calendário a célula é o dia, e
+ * na visão de quadro o card imprime a própria data. Repetir a data no título
+ * só roubava a largura do NOME, que é o que a vendedora procura na célula.
+ *
+ * Na notificação e no push a data continua escrita: os dois são lidos longe da
+ * tela, sem card nem célula ao lado.
  */
 export function textosDaApresentacao(args: {
   contactName: string;
@@ -75,7 +126,7 @@ export function textosDaApresentacao(args: {
   const nome = args.contactName.trim();
 
   return {
-    titulo: `Apresentação ${dia} ${hora} — ${nome}`,
+    titulo: `Apresentação — ${nome}`,
     horario: hora,
     categoria: "Atacado",
     notas:
@@ -84,4 +135,55 @@ export function textosDaApresentacao(args: {
     notificacao: `${nome} tem disponibilidade para apresentação em ${dia} às ${hora}.`,
     push: `${nome} — ${dia} às ${hora}`,
   };
+}
+
+/**
+ * O LINK QUE ABRE A CONVERSA COM A LOJISTA, com a mensagem já escrita.
+ *
+ * `wa.me` é o único caminho: não existe API aberta para mandar mensagem pelo
+ * WhatsApp de alguém, e nem se quer — quem fala com a lojista é a vendedora.
+ * O link abre o aplicativo no número dela com o texto pronto no campo; ela
+ * revisa, anexa o vídeo e envia. O anexo é à mão porque `wa.me` só leva texto.
+ *
+ * O "55" É ACRESCENTADO AQUI, e esta é a parte que erra em silêncio: o banco
+ * guarda o telefone sem código de país (`normalizePhone` tira o 55 de propósito,
+ * ver o comentário lá), e `wa.me/8599605484` sem o 55 abre conversa com um
+ * número de outro país ou não abre nenhuma. Não há erro na tela: a vendedora
+ * só descobre quando a mensagem não chega.
+ *
+ * Telefone ilegível devolve `null`, e a ficha esconde o botão: link quebrado
+ * que abre o WhatsApp em branco faz a vendedora achar que mandou.
+ */
+export function linkDoWhatsApp(telefone: string, mensagem: string): string | null {
+  const digitos = normalizePhone(telefone);
+  if (!isValidPhone(digitos)) return null;
+  return `https://wa.me/55${digitos}?text=${encodeURIComponent(mensagem)}`;
+}
+
+/**
+ * A mensagem que a vendedora manda para confirmar a apresentação.
+ *
+ * Escrita para ser ENVIADA COMO ESTÁ pela maioria das vezes, e editável
+ * sempre: quem abre o WhatsApp vê o texto no campo, não enviado. Primeira
+ * pessoa e nome da vendedora porque quem recebe é uma pessoa que se
+ * candidatou, não um protocolo — e sem o nome a lojista não sabe quem fala.
+ *
+ * Sem emoji e sem formatação: `encodeURIComponent` leva tudo, mas o `*negrito*`
+ * do WhatsApp aparece cru no campo antes de enviar, e emoji em link longo é a
+ * primeira coisa que quebra em WebView de Android antigo.
+ */
+export function mensagemDoWhatsApp(args: {
+  contactName: string;
+  vendedora: string;
+  brand: "OKEY" | "LOV_CLUB";
+  quando: Date;
+}): string {
+  const nome = args.contactName.trim().split(/\s+/)[0];
+  const marca = WHOLESALE_CONTENT[args.brand].brandName;
+  return (
+    `Oi, ${nome}! Aqui é a ${args.vendedora.trim()}, da ${marca}. ` +
+    `Nossa apresentação está marcada para ${dataDaApresentacao(args.quando)} às ` +
+    `${horaDaApresentacao(args.quando)}. Vou te mandar o vídeo com a nossa coleção. ` +
+    `Qualquer coisa, é só me chamar por aqui.`
+  );
 }

@@ -79,6 +79,25 @@ const ALTURA: Record<Periodo, string> = {
   dia: "min-h-[20rem]",
 };
 
+/**
+ * Quantos cards o dia mostra antes de rolar por dentro: SEIS, a pedido do dono.
+ * Sem teto, um dia com onze atividades esticava a célula para 758px e a LINHA
+ * INTEIRA da semana ia junto — os outros seis dias ficavam com um metro de
+ * vazio, e o mês deixava de caber na tela.
+ *
+ * O número vem medido no navegador em 03/12/2026: card de 58px e `gap-1.5`
+ * (6px), logo 6 × 58 + 5 × 6 = 378px ≈ 23.5rem. Em `rem` e não em `px` porque
+ * quem aumenta a fonte do sistema aumenta o card junto.
+ *
+ * shortcut: é altura, não contagem — o card com descrição mede 92px (a
+ * descrição é `line-clamp-2`, então esse é o teto dele), e num dia só desses
+ * aparecem quatro em vez de seis. Medir pelo card alto daria 582px e a linha
+ * da semana passaria de 600px: o mês deixaria de caber na tela, que é
+ * exatamente o que este teto existe para evitar. Se o dono quiser seis
+ * EXATOS, medir os filhos no cliente.
+ */
+const ALTURA_DOS_CARDS = "max-h-[23.5rem]";
+
 export default async function CronogramaPage(props: {
   searchParams: Promise<{
     periodo?: string;
@@ -348,9 +367,25 @@ export default async function CronogramaPage(props: {
                     >
                       {Number(chave.slice(8, 10))}
                     </span>
-                    {atividades.map((p) => (
-                      <CardDaAtividade key={p.id} atividade={p} pessoas={pessoas} />
-                    ))}
+                    {/* OS CARDS ROLAM, A CÉLULA NÃO: o número do dia fica
+                        sempre à vista no topo e o botão de criar sempre no pé,
+                        mesmo com trinta atividades no meio.
+                        `relative` para o contêiner conter o que recorta, senão
+                        os cards cortados continuam contando para a rolagem do
+                        documento. `-mr-1 pr-1` deixa a barra ao lado da sombra
+                        do card, não por cima. */}
+                    {atividades.length > 0 && (
+                      <div
+                        className={cn(
+                          "kanban-scroll relative -mr-1 flex flex-col gap-1.5 overflow-y-auto pr-1",
+                          ALTURA_DOS_CARDS,
+                        )}
+                      >
+                        {atividades.map((p) => (
+                          <CardDaAtividade key={p.id} atividade={p} pessoas={pessoas} />
+                        ))}
+                      </div>
+                    )}
                     <NovaAtividadeNoDia data={chave} pessoas={pessoas} />
                   </div>
                 );

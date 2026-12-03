@@ -5,8 +5,25 @@ import { prisma } from "@/lib/prisma";
 import { requireRoleAction } from "@/lib/auth";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validations/task";
+import { chaveDoDia, instanteDoDia } from "@/lib/agenda";
 
 const TASKS_PATH = "/vendas/tarefas";
+
+/**
+ * A chave "AAAA-MM-DD" virada instante, ou `null` se o dia não existe.
+ *
+ * O regex do schema aceita "2026-02-31", que tem a forma certa e não é um dia.
+ * `instanteDoDia` o converteria em 03/03 sem reclamar — a tarefa iria parar
+ * numa célula que a pessoa não escolheu. A ida e volta pela chave é o que
+ * denuncia: 31/02 volta como 03/03 e não casa com o que entrou.
+ */
+function diaValido(chave: string): Date | null {
+  const quando = instanteDoDia(chave);
+  if (Number.isNaN(quando.getTime())) return null;
+  return chaveDoDia(quando) === chave ? quando : null;
+}
+
+const DIA_INVALIDO = "Dia inválido. Confira a data escolhida.";
 
 /**
  * Verifica se o usuario da sessao pode mexer na tarefa alvo.
@@ -30,6 +47,8 @@ export async function createTask(raw: unknown): Promise<ActionResult<{ id: strin
       return actionError("Dados inválidos.", parsed.error.flatten().fieldErrors);
     }
     const d = parsed.data;
+    const scheduledOn = diaValido(d.scheduledOn);
+    if (!scheduledOn) return actionError(DIA_INVALIDO);
 
     // Nova tarefa entra no topo da coluna "A Fazer" (menor position).
     const min = await prisma.dailyTask.aggregate({
@@ -42,6 +61,7 @@ export async function createTask(raw: unknown): Promise<ActionResult<{ id: strin
       data: {
         userId: session.userId,
         title: d.title,
+        scheduledOn,
         startTime: d.startTime,
         endTime: d.endTime,
         category: d.category,
@@ -69,11 +89,16 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     const d = parsed.data;
     const owned = await getOwnedTask(d.id, session.userId, session.role);
     if (!owned) return actionError("Tarefa não encontrada ou sem permissão.");
+    const scheduledOn = diaValido(d.scheduledOn);
+    if (!scheduledOn) return actionError(DIA_INVALIDO);
 
     await prisma.dailyTask.update({
       where: { id: d.id },
       data: {
         title: d.title,
+        // REMARCAR é editar o dia: é por aqui que a tarefa muda de célula.
+        // Não há arrastar no calendário (ver a nota em `agenda-client.tsx`).
+        scheduledOn,
         startTime: d.startTime,
         endTime: d.endTime,
         category: d.category,
