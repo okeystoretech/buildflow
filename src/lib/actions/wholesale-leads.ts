@@ -312,6 +312,66 @@ export async function setLeadPurchase(input: {
 }
 
 /**
+ * A CLIENTE CONFIRMOU A APRESENTAÇÃO?
+ *
+ * A regra é do dono: "o agendamento precisa ser confirmado para que o número
+ * no card seja atualizado". O número é o KPI "Confirmadas" da Análise de
+ * Clientes, e a marca ao lado da data na coluna "Agendou" — os dois já liam
+ * `presentationConfirmed` desde 02/12/2026, e nada o escrevia. Ficavam em zero
+ * para sempre.
+ *
+ * QUEM CONFIRMA é quem fala com a lojista: a vendedora dona da candidatura,
+ * pela ficha da apresentação na Agenda de Tarefas, ou a Gestão. É o mesmo
+ * `canDecideLead` de `setLeadPurchase`, e não uma regra nova — quem pode
+ * decidir a candidatura pode dizer se a apresentação dela se confirmou.
+ *
+ * SEM APRESENTAÇÃO MARCADA NÃO HÁ O QUE CONFIRMAR. Sem esta recusa, um lead
+ * sem `presentationAt` ganharia `presentationConfirmed = true` e sumiria da
+ * tela: `rotuloDeAgendamento` só mostra a marca quando há data, então o KPI
+ * contaria uma confirmação que a analista não consegue ver em lugar nenhum.
+ *
+ * NÃO GRAVA EVENTO, ao contrário de `decideLead` e `setLeadPurchase`. O CHECK
+ * `evento_e_status_ou_compra` aceita só par de status OU par de compra; um
+ * terceiro tipo de evento exigiria migração de coluna e de CHECK, e ninguém
+ * pediu diário desta resposta. Quando pedirem, é aqui e lá.
+ */
+export async function setPresentationConfirmed(input: {
+  leadId: string;
+  confirmed: boolean;
+}): Promise<ActionResult<{ confirmed: boolean }>> {
+  const actor = await atorAtual();
+  if (!actor || !canUseWholesaleTool(actor)) return actionError(WHOLESALE_DENIED_MSG);
+
+  const leadId = asText(input?.leadId);
+  if (!leadId) return actionError(WHOLESALE_DENIED_MSG);
+
+  // Mesmo limite de confiança de `asText`, para o booleano: o que chega é o
+  // que o navegador mandou, e `"false"` (texto) é verdadeiro em JavaScript —
+  // gravaria "confirmada" em cima de um clique em "Não".
+  if (typeof input.confirmed !== "boolean") return actionError("Resposta inválida.");
+
+  const lead = await prisma.wholesaleLead.findUnique({
+    where: { id: leadId },
+    select: { id: true, sellerId: true, presentationAt: true },
+  });
+  if (!lead || !canDecideLead(actor, lead)) return actionError(WHOLESALE_DENIED_MSG);
+  if (!lead.presentationAt) {
+    return actionError("Esta candidatura não tem apresentação marcada.");
+  }
+
+  await prisma.wholesaleLead.update({
+    where: { id: lead.id },
+    data: { presentationConfirmed: input.confirmed },
+  });
+
+  // As DUAS telas: o KPI e a coluna "Agendou" ficam na Análise de Clientes, e
+  // a resposta foi dada na ficha da Agenda.
+  revalidatePath("/vendas/analise-clientes");
+  revalidatePath("/vendas/tarefas");
+  return actionOk({ confirmed: input.confirmed });
+}
+
+/**
  * EXCLUSÃO DE UMA CANDIDATURA — só a GESTÃO, e não volta atrás.
  *
  * Por que só a Gestão: apagar remove as 18 respostas, as duas fotos e o

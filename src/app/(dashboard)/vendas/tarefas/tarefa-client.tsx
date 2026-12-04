@@ -54,6 +54,26 @@ export interface TarefaDaAgenda {
    * candidatura. `null` na tarefa escrita à mão, que não tem lojista nenhuma.
    */
   contato: {
+    /** A candidatura por trás do card, para a action de confirmação. */
+    leadId: string;
+    /**
+     * A lojista confirmou que vem?
+     *
+     * `null` é "ninguém perguntou ainda", e não "não vem" — é o que separa a
+     * candidatura antiga, anterior à pergunta, daquela em que a lojista disse
+     * que não. Os dois botões saem sem marca nenhuma enquanto está `null`.
+     */
+    confirmada: boolean | null;
+    /**
+     * Quem abriu a ficha pode responder essa pergunta?
+     *
+     * ESPELHA `canDecideLead` SOBRE O LEAD, e não o dono do card — as duas
+     * coisas se descolam. A Gestão abre o card de qualquer vendedora e pode;
+     * uma vendedora cuja candidatura ainda não tinha apresentação e andou no
+     * rodízio fica com o card e sem o lead. Mostrar os botões para ela seria
+     * oferecer dois botões que só sabem recusar.
+     */
+    podeConfirmar: boolean;
     marca: "OKEY" | "LOV_CLUB";
     nomeDaMarca: string;
     /** O `wa.me` já com a mensagem; `null` se o telefone estiver ilegível. */
@@ -284,6 +304,35 @@ function BlocoDaLojista({ contato }: { contato: Contato }) {
   const [video, setVideo] = useState(contato.video);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [confirmada, setConfirmada] = useState(contato.confirmada);
+  const [confirmando, iniciarConfirmacao] = useTransition();
+
+  /**
+   * A resposta da lojista. NÃO fecha a ficha, ao contrário do `executar` lá
+   * em cima: a vendedora costuma responder isto com a conversa aberta e ainda
+   * precisa do vídeo logo abaixo.
+   */
+  function responder(valor: boolean) {
+    // Clicar no botão já marcado não tem o que gravar. Voltar para "ninguém
+    // perguntou" não existe de propósito: errou o botão, clica no outro.
+    if (confirmada === valor) return;
+    setErro(null);
+    iniciarConfirmacao(async () => {
+      const mod = await import("@/lib/actions/wholesale-leads");
+      const res = await mod.setPresentationConfirmed({
+        leadId: contato.leadId,
+        confirmed: valor,
+      });
+      if (!res.ok) {
+        setErro(res.error ?? "Não foi possível registrar a resposta.");
+        return;
+      }
+      setConfirmada(valor);
+      // O KPI "Confirmadas" e a coluna "Agendou" vivem em OUTRA tela; aqui o
+      // refresh é para a própria grade reler o card.
+      router.refresh();
+    });
+  }
 
   async function enviar(input: HTMLInputElement) {
     const arquivo = input.files?.[0];
@@ -347,6 +396,46 @@ function BlocoDaLojista({ contato }: { contato: Contato }) {
       ) : (
         <p className="text-sm text-muted-foreground">
           O telefone da candidatura ({contato.telefone}) não é um número válido.
+        </p>
+      )}
+
+      {/* LOGO DEPOIS DO BOTÃO DA CONVERSA, e não no fim do bloco: a resposta é
+          o desfecho da ligação que o botão acima abre, e é nesse momento que a
+          vendedora tem a informação na mão. */}
+      {contato.podeConfirmar ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm text-muted-foreground">A cliente confirmou?</p>
+          <Button
+            type="button"
+            size="sm"
+            variant={confirmada === true ? "default" : "outline"}
+            disabled={confirmando}
+            aria-pressed={confirmada === true}
+            onClick={() => responder(true)}
+          >
+            Sim
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={confirmada === false ? "secondary" : "outline"}
+            disabled={confirmando}
+            aria-pressed={confirmada === false}
+            onClick={() => responder(false)}
+          >
+            Não
+          </Button>
+        </div>
+      ) : (
+        // SEM BOTÃO, MAS COM A RESPOSTA: quem não pode responder ainda precisa
+        // saber se a apresentação está de pé — é o que decide se ela aparece.
+        <p className="text-sm text-muted-foreground">
+          {confirmada === true
+            ? "A cliente confirmou a apresentação."
+            : confirmada === false
+              ? "A cliente não confirmou a apresentação."
+              : "Ainda ninguém perguntou se a cliente confirma."}{" "}
+          Quem responde é a dona da candidatura.
         </p>
       )}
 

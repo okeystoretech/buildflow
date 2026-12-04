@@ -244,7 +244,20 @@ async function reconciliarRodizio(agora = new Date()): Promise<void> {
   try {
     const [pendentes, ativas] = await Promise.all([
       prisma.wholesaleLead.findMany({
-        where: { rodizioIndice: { not: null }, decidedAt: null },
+        // `presentationAt: null` — MARCAR APRESENTAÇÃO PARA O RODÍZIO.
+        //
+        // O card da apresentação nasce em `DailyTask.userId` com a vendedora
+        // sorteada NAQUELE instante e fica lá. O lead, sem esta condição,
+        // continuava girando um dia por vez, e no dia seguinte a dona era
+        // outra: a vendedora com o compromisso na agenda perdia a candidatura
+        // da fila dela e passava a receber "sem permissão" ao confirmar a
+        // apresentação, enquanto a nova dona não sabia que o compromisso
+        // existia. Visto nos dados em 04/12/2026.
+        //
+        // Parar de girar é coerente com a razão de ser do rodízio, que é
+        // distribuir quem ainda NÃO tem dona de fato: marcar apresentação é
+        // assumir a candidatura.
+        where: { rodizioIndice: { not: null }, decidedAt: null, presentationAt: null },
         select: { id: true, rodizioIndice: true, createdAt: true, sellerId: true },
       }),
       // Ordem ESTÁVEL por id. Por nome, uma vendedora que casa e troca o
@@ -271,10 +284,11 @@ async function reconciliarRodizio(agora = new Date()): Promise<void> {
 
     for (const [sellerId, ids] of porDestino) {
       await prisma.wholesaleLead.updateMany({
-        // `decidedAt: null` de novo no WHERE, e não só na leitura acima: entre
-        // ler e escrever, alguém pode ter avaliado a candidatura. Sem isto, o
-        // rodízio tiraria das mãos de quem acabou de decidir.
-        where: { id: { in: ids }, decidedAt: null },
+        // As duas condições de novo no WHERE, e não só na leitura acima: entre
+        // ler e escrever, alguém pode ter avaliado a candidatura ou marcado a
+        // apresentação. Sem isto, o rodízio tiraria das mãos de quem acabou de
+        // decidir, ou de quem acabou de receber o compromisso na agenda.
+        where: { id: { in: ids }, decidedAt: null, presentationAt: null },
         data: { sellerId },
       });
     }

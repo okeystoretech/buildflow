@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid } from "lucide-react";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { atorDeUsuario } from "@/lib/wholesale-actor";
+import { canDecideLead, type WholesaleActor } from "@/lib/wholesale-permissions";
 import {
   ancoraDaQuery,
   deslocar,
@@ -45,15 +47,33 @@ import { TasksBoard, type TaskCard } from "./tasks-board";
 function contatoDoCard(
   t: {
     userId: string;
-    lead: { brand: "OKEY" | "LOV_CLUB"; phone: string; contactName: string; presentationAt: Date | null } | null;
+    lead: {
+      id: string;
+      sellerId: string | null;
+      brand: "OKEY" | "LOV_CLUB";
+      phone: string;
+      contactName: string;
+      presentationAt: Date | null;
+      presentationConfirmed: boolean | null;
+    } | null;
     user: { name: string };
   },
   videoDe: Map<string, { path: string; sizeBytes: number }>,
   viewerId: string,
+  /** `null` para quem não é da ferramenta de atacado (FINANCEIRO, por exemplo). */
+  ator: WholesaleActor | null,
 ): TarefaDaAgenda["contato"] {
   if (!t.lead || !t.lead.presentationAt) return null;
   const video = videoDe.get(`${t.userId}:${t.lead.brand}`) ?? null;
   return {
+    leadId: t.lead.id,
+    confirmada: t.lead.presentationConfirmed,
+    // ESPELHA A REGRA DA ACTION, e não o dono do card. São coisas diferentes:
+    // a Gestão abre o card de qualquer vendedora e PODE confirmar, enquanto
+    // uma vendedora cujo lead andou no rodízio tem o card e não pode mais.
+    // Sem isto a ficha mostrava os dois botões para todo mundo, e eles só
+    // sabiam recusar.
+    podeConfirmar: ator !== null && canDecideLead(ator, { sellerId: t.lead.sellerId }),
     marca: t.lead.brand,
     nomeDaMarca: WHOLESALE_CONTENT[t.lead.brand].brandName,
     whatsapp: linkDoWhatsApp(
@@ -147,7 +167,17 @@ export default async function TarefasPage(props: {
       // A CANDIDATURA DO CARD, só o que a ficha fala com a lojista: marca,
       // telefone e nome. Nada de CNPJ, faturamento ou fotos — a ficha é um
       // card de agenda, não a ficha de análise da candidatura.
-      lead: { select: { brand: true, phone: true, contactName: true, presentationAt: true } },
+      lead: {
+        select: {
+          id: true,
+          sellerId: true,
+          brand: true,
+          phone: true,
+          contactName: true,
+          presentationAt: true,
+          presentationConfirmed: true,
+        },
+      },
     },
     orderBy: [{ scheduledOn: "asc" }, { startTime: "asc" }, { position: "asc" }],
   });
@@ -164,6 +194,12 @@ export default async function TarefasPage(props: {
     : [];
   const videoDe = new Map(videos.map((v) => [`${v.userId}:${v.brand}`, v]));
 
+  // O ATOR DO ATACADO, uma vez para a tela, e só quando há card de candidatura:
+  // numa agenda sem apresentação nenhuma esta leitura não tem o que decidir.
+  // Relido do banco pelo helper da casa, porque `requireRole` libera o PAPEL e
+  // não o escopo de venda — é a mesma regra da Análise de Clientes.
+  const ator = donos.length ? await atorDeUsuario(session.userId) : null;
+
   const tarefas: TarefaDaAgenda[] = linhas.map((t) => ({
     id: t.id,
     title: t.title,
@@ -175,7 +211,7 @@ export default async function TarefasPage(props: {
     status: t.status,
     ownerName: isGestao ? t.user.name : null,
     deCandidatura: t.leadId !== null,
-    contato: contatoDoCard(t, videoDe, session.userId),
+    contato: contatoDoCard(t, videoDe, session.userId, ator),
   }));
 
   const porDia = indexarPorChave(tarefas);
