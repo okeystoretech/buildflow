@@ -128,6 +128,13 @@ check(
   [],
 );
 
+// E os dois mapas CONGELADOS. `const` prende o nome, nao o objeto: exportados,
+// o raio de uma escrita perdida passou de um modulo para qualquer importador —
+// e um rotulo trocado em memoria falsifica uma trilha de auditoria sem deixar
+// rastro. Mesmo movimento que `WHERE_RODIZIO`.
+check("os rotulos de status estao congelados", Object.isFrozen(STATUS), true);
+check("os rotulos de compra estao congelados", Object.isFrozen(COMPRA), true);
+
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);
   process.exit(1);

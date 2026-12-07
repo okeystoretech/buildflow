@@ -20,9 +20,9 @@
  * para a Gestão, e a ficha é aberta também pela vendedora dona — mostrá-lo é
  * uma decisão de privacidade por si, não um campo a mais na lista.
  *
- * shortcut: o "por quê" de cada mudança continua só no banco, <upgrade: quando
- * alguém precisar dele na tela, decidir primeiro se a vendedora dona lê a
- * justificativa que a Gestão escreveu sobre a candidatura dela>.
+ * shortcut: o "por quê" de cada mudança continua só no banco. Quando alguém
+ * precisar dele na tela, decidir primeiro se a vendedora dona lê a justificativa
+ * que a Gestão escreveu sobre a candidatura dela.
  */
 
 /**
@@ -33,7 +33,7 @@
  * imprimiria a constante crua numa trilha de auditoria, sem nenhum vermelho:
  * degradar calado é certo em produção e errado no portão.
  */
-export const STATUS: Record<string, string> = {
+export const STATUS: Record<string, string> = Object.freeze({
   EM_ANALISE: "Em análise",
   APROVADO: "Aprovado",
   REPROVADO: "Reprovado",
@@ -41,13 +41,13 @@ export const STATUS: Record<string, string> = {
   // LEGADO: não é mais escrito desde que a compra virou eixo próprio, mas o
   // diário tem linhas REAIS com ele, de decisões que aconteceram de verdade.
   COMPROU: "Comprou",
-};
+});
 
-export const COMPRA: Record<string, string> = {
+export const COMPRA: Record<string, string> = Object.freeze({
   CADENCIA: "Cadência",
   COMPROU: "Comprou",
   NAO_COMPROU: "Não comprou",
-};
+});
 
 export interface EventoDoDiario {
   fromStatus: string | null;

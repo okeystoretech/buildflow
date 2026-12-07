@@ -200,7 +200,10 @@ function FichaDaTarefa({ tarefa, onClose }: { tarefa: TarefaDaAgenda; onClose: (
     }
     executar(async () => {
       const mod = await import("@/lib/actions/tasks");
-      return mod.updateTask({ ...form, id: tarefa.id });
+      // `censurado` viaja junto: ele diz que ESTE payload foi semeado com o
+      // texto censurado, o que o servidor não consegue saber olhando o estado
+      // de agora. Ver a nota em `updateTaskSchema`.
+      return mod.updateTask({ ...form, id: tarefa.id, censurado: tarefa.censurado });
     });
   }
 

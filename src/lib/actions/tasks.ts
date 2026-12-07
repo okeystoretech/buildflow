@@ -8,6 +8,7 @@ import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/valida
 import { chaveDoDia, instanteDoDia } from "@/lib/agenda";
 import { cardFoiCensurado } from "@/lib/wholesale-presentation";
 import { atorDeUsuario } from "@/lib/wholesale-actor";
+import { Prisma } from "@prisma/client";
 
 const TASKS_PATH = "/vendas/tarefas";
 
@@ -107,10 +108,20 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     // FINANCEIRO já para em `requireRoleAction`. Remarcar o dia, a hora e a
     // categoria continua permitido — o compromisso é dela; o que ela não pode
     // é reescrever o que não lhe foi mostrado.
-    const censurado = cardFoiCensurado(
-      owned.leadId !== null,
-      (await atorDeUsuario(session.userId)) !== null,
-    );
+    // A DICA DO CLIENTE entra por OU, e nunca por E: ela só acrescenta veto.
+    // O veto do servidor olha o estado de AGORA, e o payload foi semeado com o
+    // que a tela mostrava ANTES — se a Gestão move a vendedora para Atacado
+    // nesse meio, o Salvar seguinte passaria a guarda e gravaria o título
+    // neutro por cima do nome da lojista. A dica viaja com o payload que foi
+    // semeado censurado, então ela não tem esse buraco de tempo. Aceitá-la sem
+    // conferir é seguro por ser monotônica: quem a manda só perde a própria
+    // edição.
+    const deCandidatura = owned.leadId !== null;
+    // `atorDeUsuario` só é consultado quando o card É de candidatura: a tarefa
+    // manual, que é a maioria, não paga uma consulta para chegar no mesmo
+    // `false`.
+    const naFerramenta = deCandidatura && (await atorDeUsuario(session.userId)) !== null;
+    const censurado = d.censurado === true || cardFoiCensurado(deCandidatura, naFerramenta);
 
     await prisma.dailyTask.update({
       where: { id: d.id },
@@ -128,6 +139,17 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     revalidatePath(TASKS_PATH);
     return actionOk(undefined);
   } catch (err) {
+    // REMARCAR É A AÇÃO QUE ESTA TELA PEDE de quem tem o card censurado — o
+    // aviso diz "o dia, a hora e a categoria continuam seus" —, e remarcar é
+    // justamente o que bate no índice único parcial `apresentacao_slot_unico`
+    // (userId, scheduledOn, startTime) quando ela já tem outra apresentação
+    // naquele horário. Sem este braço, o `err.message` do Prisma ia inteiro
+    // para o `<p>` do modal: várias linhas, um caminho absoluto do servidor e
+    // nenhuma pista de que o problema é o horário estar ocupado. Mesmo
+    // tratamento que `setLeadSeller` dá ao mesmo índice.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return actionError("Já existe uma apresentação neste dia e horário para esta vendedora.");
+    }
     return actionError(err instanceof Error ? err.message : "Erro ao editar tarefa.");
   }
 }

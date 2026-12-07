@@ -149,7 +149,10 @@ export function TasksBoard({
         notes: form.notes,
       };
       const res = form.id
-        ? await mod.updateTask({ ...payload, id: form.id })
+        // `censurado` viaja junto: ele diz que ESTE payload foi semeado com o
+        // texto censurado, o que o servidor não consegue saber olhando o
+        // estado de agora. Ver a nota em `updateTaskSchema`.
+        ? await mod.updateTask({ ...payload, id: form.id, censurado: !!form.censurado })
         : await mod.createTask(payload);
       if (res.ok) { setFormOpen(false); setForm(emptyForm(hoje)); router.refresh(); }
       else setError(res.error);
@@ -276,12 +279,24 @@ export function TasksBoard({
 
             <Field label="Observações">
               <textarea
-                className="min-h-[80px] w-full rounded-lg border border-input bg-background p-3 text-sm"
+                className="min-h-[80px] w-full rounded-lg border border-input bg-background p-3 text-sm disabled:opacity-60"
                 placeholder="Detalhes da tarefa (opcional)..."
                 disabled={!!form.censurado}
                 value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
               />
             </Field>
+
+            {/* Diz POR QUE está travado, igual à ficha do calendário. Campo
+                desabilitado sem motivo visível manda a pessoa procurar o que
+                ela fez de errado — e o `<textarea>` cru, sem o
+                `disabled:opacity-60` acima, parecia editável e só recusava as
+                teclas. */}
+            {form.censurado && (
+              <p className="text-xs text-muted-foreground">
+                Título e observações deste compromisso são da candidatura e só a equipe de Atacado
+                os edita. O dia, a hora e a categoria continuam seus.
+              </p>
+            )}
 
             {error && <p className="text-sm text-destructive">{error}</p>}
 

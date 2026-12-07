@@ -144,9 +144,9 @@ export function textosDaApresentacao(args: {
     // dele. Dia e hora bastam para ela abrir a agenda e ver o resto.
     //
     // shortcut: as linhas de `Notification` JÁ gravadas continuam com o nome,
-    // até saírem das 30 últimas de cada vendedora, <upgrade: se alguém sair da
+    // até saírem das 30 últimas de cada vendedora. Quando alguém sair da
     // ferramenta de atacado com apresentações recentes, apagar as notificações
-    // de apresentação dela em `updateUser`>.
+    // de apresentação dela em `updateUser`.
     notificacao: `Nova apresentação de atacado em ${dia} às ${hora}.`,
     push: `${nome} — ${dia} às ${hora}`,
   };
@@ -162,11 +162,6 @@ export function textosDaApresentacao(args: {
  * some para ele — e o telefone continuava legível um clique adiante, na caixa
  * de notas da ficha. A guarda do contato mudava o vazamento de lugar em vez de
  * fechá-lo. Esta função é a mesma guarda, aplicada aos dois campos que sobraram.
- *
- * O COMPROMISSO FICA. Quem tem a apresentação na agenda precisa saber que tem
- * algo marcado naquela hora, mesmo sem poder ver de quem é — apagar o card
- * inteiro criaria um buraco silencioso no dia dela. Sai quem é a lojista e como
- * falar com ela; fica que existe uma apresentação de atacado.
  *
  * Pura e com checagem de propósito: a regra anterior vivia solta dentro do
  * `map` da página, que é Server Component e nenhuma checagem alcança.
@@ -189,6 +184,11 @@ export function cardFoiCensurado(
  * do WhatsApp da lojista — para todo mundo, inclusive para a Gestão e para a
  * próxima dona. Antes da censura o mesmo clique era ida e volta inofensiva: a
  * censura da leitura transformou um no-op em apagamento irreversível.
+ *
+ * O COMPROMISSO FICA. Quem tem a apresentação na agenda precisa saber que tem
+ * algo marcado naquela hora, mesmo sem poder ver de quem é — apagar o card
+ * inteiro criaria um buraco silencioso no dia dela. Sai quem é a lojista e como
+ * falar com ela; fica que existe uma apresentação de atacado.
  */
 export function textoDoCardPara(
   card: { title: string; notes: string | null },

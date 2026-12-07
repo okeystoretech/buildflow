@@ -1,12 +1,26 @@
 import { z } from "@/lib/zod";
 
+// APAGAR UM CAMPO É ESCREVER `null`, e não `undefined`.
+//
+// O resultado destes schemas vai direto ao `prisma.dailyTask.update`, onde
+// `undefined` significa NÃO MEXE NESTA COLUNA. Com o vazio virando `undefined`,
+// apagar o horário e clicar em Salvar fechava o modal sem erro e o valor antigo
+// voltava no refresh — a tela afirmando um salvamento que não houve. E com o
+// vazio virando `""` (o caso de categoria e observações até 07/12/2026) a coluna
+// guardava string vazia em vez de nulo, que a tela mostra igual e as consultas
+// não.
+//
+// `undefined` continua valendo para a coluna que o cliente NÃO MANDOU, e é dela
+// que o veto do card censurado depende. As duas convivem; a diferença é
+// invisível na tela e está presa em `scripts/checks/task-validation.ts`.
+
 // Horario no formato "HH:MM" (24h). Opcional (a vendedora pode deixar vazio).
 const horaOpcional = z
   .string()
   .trim()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use o formato HH:MM.")
   .optional()
-  .or(z.literal("").transform(() => undefined));
+  .or(z.string().trim().length(0).transform(() => null));
 
 export const TASK_STATUSES = ["A_FAZER", "FAZENDO", "CONCLUIDA"] as const;
 
@@ -27,14 +41,24 @@ export const createTaskSchema = z.object({
   scheduledOn: diaObrigatorio,
   startTime: horaOpcional,
   endTime: horaOpcional,
-  category: z.string().trim().max(60, "Categoria muito longa.").optional()
-    .or(z.literal("").transform(() => undefined)),
-  notes: z.string().trim().max(1000, "Observações muito longas.").optional()
-    .or(z.literal("").transform(() => undefined)),
+  // O `transform` vem DEPOIS do `max` para o texto longo ainda dar erro, e
+  // cobre o campo só com espaços — que a pessoa também digitou querendo apagar.
+  category: z.string().trim().max(60, "Categoria muito longa.")
+    .transform((v) => (v === "" ? null : v)).optional(),
+  notes: z.string().trim().max(1000, "Observações muito longas.")
+    .transform((v) => (v === "" ? null : v)).optional(),
 });
 
 export const updateTaskSchema = createTaskSchema.extend({
   id: z.string().min(1, "ID obrigatório."),
+  // A DICA DE CENSURA, e o único campo que o servidor aceita do cliente sem
+  // conferir — porque ela só ACRESCENTA veto, nunca o remove. Ela diz "o
+  // formulário que gerou este payload foi semeado com o texto censurado", e
+  // fecha a janela em que a Gestão move a vendedora para Atacado enquanto ela
+  // tem o card aberto: sem a dica, o veto do servidor olha o estado de AGORA,
+  // concluiria que ela pode escrever e gravaria o título neutro por cima do
+  // nome da lojista. Cliente hostil mandando `true` só perde a própria edição.
+  censurado: z.boolean().optional(),
 });
 
 export const moveTaskSchema = z.object({
