@@ -39,6 +39,9 @@ import { Prisma, type WholesaleLeadStatus } from "@prisma/client";
  * antes de tocar qualquer regra, e nada daqui para dentro supõe o tipo.
  */
 
+/** Marca interna: a dona mudou entre a leitura e a escrita. Nunca vai à tela. */
+const DONA_MUDOU = "wholesale/dona-mudou";
+
 const MAX_CAUTION = 500;
 const MAX_NOTE = 500;
 const MAX_ASSISTANT = 120;
@@ -427,6 +430,14 @@ export async function deleteLead(input: { leadId: string }): Promise<ActionResul
  * fixa". Atribuição manual é dona fixa. Sem esta linha a troca dura um dia e a
  * Gestão volta a ver a candidatura com outra pessoa, sem ninguém ter mexido.
  *
+ * shortcut: o pino é para sempre — se a dona escolhida à mão sair da equipe, a
+ * candidatura sem apresentação não volta ao rodízio e fica sem ninguém
+ * trabalhando nela até alguém notar (desativada, só ela a vê e ela não está
+ * mais lá; excluída, cai em "Aguardando decisão, sem vendedora", que não abre
+ * ficha). A recuperação hoje é manual, por esta mesma action. Upgrade: ao
+ * desativar ou excluir uma vendedora, devolver ao rodízio as candidaturas dela
+ * com `decidedAt` e `presentationAt` nulos.
+ *
  * O CARD DA APRESENTAÇÃO VAI JUNTO, na mesma transação. Lead de uma vendedora
  * com o compromisso na agenda de outra é exatamente o defeito que o rodízio já
  * produziu uma vez: a dona do card perdia a candidatura da fila dela e recebia
@@ -472,24 +483,34 @@ export async function setLeadSeller(input: {
   if (lead.sellerId === destino.id) return actionOk({ sellerName: destino.name });
 
   try {
-    await prisma.$transaction([
-      prisma.wholesaleLead.update({
-        where: { id: lead.id },
+    await prisma.$transaction(async (tx) => {
+      // `updateMany` com `sellerId` NO WHERE, e não `update` por id: a dona foi
+      // lida fora da transação, e `reconciliarRodizio` escreve `sellerId` a
+      // cada leitura de lista, de qualquer pessoa. Se ela virar a dona nessa
+      // janela, um `update` por id gravaria a troca certa e o evento diria que
+      // a candidatura saiu das mãos de alguém que nunca a teve — mentira na
+      // única tabela que existe para responder "quem tirou esse lead de mim".
+      // Com a condição no `where` o `updateMany` não casa, nada muda, e a
+      // contagem zero cai no `throw` abaixo, que a Gestão lê como "tente de
+      // novo" — e na segunda vez ela vê a dona atual.
+      const trocados = await tx.wholesaleLead.updateMany({
+        where: { id: lead.id, sellerId: lead.sellerId },
         data: { sellerId: destino.id, rodizioIndice: null },
-      }),
-      prisma.dailyTask.updateMany({
+      });
+      if (trocados.count === 0) throw new Error(DONA_MUDOU);
+      await tx.dailyTask.updateMany({
         where: { leadId: lead.id },
         data: { userId: destino.id },
-      }),
-      prisma.wholesaleLeadEvent.create({
+      });
+      await tx.wholesaleLeadEvent.create({
         data: {
           leadId: lead.id,
           fromSeller: lead.sellerId,
           toSeller: destino.id,
           actorId: actor.userId,
         },
-      }),
-    ]);
+      });
+    });
   } catch (err) {
     // O índice único parcial `apresentacao_slot_unico` (userId, scheduledOn,
     // startTime) derruba a transação quando a vendedora destino já tem uma
@@ -501,6 +522,9 @@ export async function setLeadSeller(input: {
     // de horário que não existe.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return actionError("Esta vendedora já tem uma apresentação neste horário.");
+    }
+    if (err instanceof Error && err.message === DONA_MUDOU) {
+      return actionError("A vendedora desta candidatura mudou. Abra a ficha de novo.");
     }
     return actionError("Não foi possível trocar a vendedora. Tente de novo.");
   }

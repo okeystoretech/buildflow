@@ -28,7 +28,11 @@ import { cn } from "@/lib/utils";
 import { CardDaTarefa, NovaTarefa, NovaTarefaNoDia, type TarefaDaAgenda } from "./tarefa-client";
 import { formatPhone } from "@/lib/phone";
 import { WHOLESALE_CONTENT } from "@/lib/wholesale-content";
-import { linkDoWhatsApp, mensagemDoWhatsApp } from "@/lib/wholesale-presentation";
+import {
+  linkDoWhatsApp,
+  mensagemDoWhatsApp,
+  textoDoCardPara,
+} from "@/lib/wholesale-presentation";
 import { TasksBoard, type TaskCard } from "./tasks-board";
 
 /**
@@ -211,19 +215,25 @@ export default async function TarefasPage(props: {
   ]);
   const videoDe = new Map(videos.map((v) => [`${v.userId}:${v.brand}`, v]));
 
-  const tarefas: TarefaDaAgenda[] = linhas.map((t) => ({
-    id: t.id,
-    title: t.title,
-    chave: chaveDoDia(t.scheduledOn),
-    startTime: t.startTime,
-    endTime: t.endTime,
-    category: t.category,
-    notes: t.notes,
-    status: t.status,
-    ownerName: isGestao ? t.user.name : null,
-    deCandidatura: t.leadId !== null,
-    contato: contatoDoCard(t, videoDe, session.userId, ator),
-  }));
+  const tarefas: TarefaDaAgenda[] = linhas.map((t) => {
+    // Título e notas passam pela MESMA guarda do bloco de contato: eles
+    // carregam o nome da lojista e o WhatsApp dela, e chegavam à tela sem
+    // nenhuma. Ver `textoDoCardPara`.
+    const texto = textoDoCardPara(t, t.leadId !== null, ator !== null);
+    return {
+      id: t.id,
+      title: texto.title,
+      chave: chaveDoDia(t.scheduledOn),
+      startTime: t.startTime,
+      endTime: t.endTime,
+      category: t.category,
+      notes: texto.notes,
+      status: t.status,
+      ownerName: isGestao ? t.user.name : null,
+      deCandidatura: t.leadId !== null,
+      contato: contatoDoCard(t, videoDe, session.userId, ator),
+    };
+  });
 
   const porDia = indexarPorChave(tarefas);
   const andamento = andamentoDoDia(tarefas.map((t) => t.status));

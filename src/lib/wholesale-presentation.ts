@@ -154,6 +154,36 @@ export function textosDaApresentacao(args: {
  * Telefone ilegível devolve `null`, e a ficha esconde o botão: link quebrado
  * que abre o WhatsApp em branco faz a vendedora achar que mandou.
  */
+/**
+ * O QUE O CARD CONTA, E PARA QUEM.
+ *
+ * `textosDaApresentacao` escreve o nome da lojista no título e o WhatsApp dela
+ * nas notas, porque é isso que a vendedora precisa ler para atender. Mas título
+ * e notas viajam para a tela SEM passar pelo bloco de contato, que já tem
+ * guarda: a decisão 17 tira o FINANCEIRO da ferramenta de atacado e o bloco
+ * some para ele — e o telefone continuava legível um clique adiante, na caixa
+ * de notas da ficha. A guarda do contato mudava o vazamento de lugar em vez de
+ * fechá-lo. Esta função é a mesma guarda, aplicada aos dois campos que sobraram.
+ *
+ * O COMPROMISSO FICA. Quem tem a apresentação na agenda precisa saber que tem
+ * algo marcado naquela hora, mesmo sem poder ver de quem é — apagar o card
+ * inteiro criaria um buraco silencioso no dia dela. Sai quem é a lojista e como
+ * falar com ela; fica que existe uma apresentação de atacado.
+ *
+ * Pura e com checagem de propósito: a regra anterior vivia solta dentro do
+ * `map` da página, que é Server Component e nenhuma checagem alcança.
+ */
+export function textoDoCardPara<T extends { title: string; notes: string | null }>(
+  card: T,
+  deCandidatura: boolean,
+  daFerramentaDeAtacado: boolean,
+): { title: string; notes: string | null } {
+  if (!deCandidatura || daFerramentaDeAtacado) {
+    return { title: card.title, notes: card.notes };
+  }
+  return { title: "Apresentação de atacado", notes: null };
+}
+
 export function linkDoWhatsApp(telefone: string, mensagem: string): string | null {
   const digitos = normalizePhone(telefone);
   if (!isValidPhone(digitos)) return null;

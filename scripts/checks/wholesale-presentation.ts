@@ -10,6 +10,7 @@ import {
   dataDaApresentacao,
   horaDaApresentacao,
   rotuloDeAgendamento,
+  textoDoCardPara,
 } from "../../src/lib/wholesale-presentation";
 
 let falhas = 0;
@@ -137,6 +138,42 @@ check(
     wantsPresentation: false,
   }),
   { texto: "15/12/2026 às 14:00", confirmada: false },
+);
+
+// --- o que o card CONTA, e para quem -------------------------------------
+// O bloco de contato da ficha ja some para quem nao e da ferramenta de atacado
+// (decisao 17 tira o FINANCEIRO). Mas o TITULO e as NOTAS do card carregam os
+// MESMOS dois dados — o nome da lojista e o WhatsApp dela, escritos por
+// `textosDaApresentacao` — e chegavam sem nenhuma guarda. Sem esta regra o
+// perfil excluido da ferramenta via o telefone da lojista um clique adiante,
+// na caixa de notas da ficha: a guarda do contato mudava o vazamento de lugar
+// em vez de fecha-lo.
+const CARD = {
+  title: "Apresentação — Ana Souza",
+  notes: "Disponibilidade informada pela lojista na candidatura OKEY.\nWhatsApp: (85) 99605-4848",
+};
+check(
+  "da ferramenta de atacado: le o card inteiro",
+  textoDoCardPara(CARD, true, true),
+  CARD,
+);
+check(
+  "card que NAO e de candidatura: nunca mexido",
+  textoDoCardPara(CARD, false, false),
+  CARD,
+);
+// O compromisso continua visivel na agenda: ela tem uma apresentacao naquela
+// hora e precisa saber. O que sai e quem e a lojista e como falar com ela.
+check(
+  "fora da ferramenta: sobra o compromisso, sai a lojista",
+  textoDoCardPara(CARD, true, false),
+  { title: "Apresentação de atacado", notes: null },
+);
+// Nota vazia nao vira a string neutra por acidente: ausente continua ausente.
+check(
+  "fora da ferramenta e sem notas: notas seguem nulas",
+  textoDoCardPara({ title: "Apresentação — Ana", notes: null }, true, false),
+  { title: "Apresentação de atacado", notes: null },
 );
 
 if (falhas > 0) {

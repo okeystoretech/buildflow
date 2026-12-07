@@ -1729,7 +1729,7 @@ model WholesaleLeadEvent {
   /// fica só no código: o CHECK `evento_e_status_ou_compra` a guarda no banco,
   /// com TRÊS braços — um por eixo, cada um declarando nulas as colunas dos
   /// outros dois (migrações 20261030_wholesale_purchase_state e
-  /// 20261208100000_diario_eixo_vendedora). Diário de auditoria com linha
+  /// 20261207140000_diario_eixo_vendedora). Diário de auditoria com linha
   /// malformada é pior que não ter diário — ninguém desconfia dele.
   fromStatus    WholesaleLeadStatus?
   toStatus      WholesaleLeadStatus?
