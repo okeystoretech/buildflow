@@ -25,12 +25,15 @@ export function LeadRowActions({
   lead,
   alerts,
   ehGestao,
+  vendedorasAtivas,
   gatilho = "botao",
 }: {
   lead: LeadAnswers;
   alerts: DuplicateAlertView[];
-  /** Só a Gestão vê o botão de excluir dentro do modal. */
+  /** Só a Gestão vê, dentro do modal, o botão de excluir e a troca de dona. */
   ehGestao: boolean;
+  /** Repassada ao modal: os destinos da troca de dona, só as ativas. */
+  vendedorasAtivas: { id: string; name: string }[];
   /**
    * O que abre o modal: o botão "Analisar" da coluna de ações, ou o NOME da
    * candidata na própria linha.
@@ -74,6 +77,7 @@ export function LeadRowActions({
           lead={lead}
           alerts={alerts}
           ehGestao={ehGestao}
+          vendedorasAtivas={vendedorasAtivas}
           onClose={() => setAberto(false)}
           // `decideLead` e `setAssistantName` chamam
           // `revalidatePath("/vendas/analise-clientes")`, então a lista se

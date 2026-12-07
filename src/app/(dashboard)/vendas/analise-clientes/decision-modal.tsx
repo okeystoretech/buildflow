@@ -6,7 +6,12 @@ import { AlertTriangle, ClipboardCheck, ImageOff, Trash2, X } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { decideLead, deleteLead, setAssistantName } from "@/lib/actions/wholesale-leads";
+import {
+  decideLead,
+  deleteLead,
+  setAssistantName,
+  setLeadSeller,
+} from "@/lib/actions/wholesale-leads";
 import { findRejectionCode, rejectionCodesByCategory } from "@/lib/wholesale-rejection-codes";
 import { formatCnpj } from "@/lib/wholesale-identity";
 import { formatPhone } from "@/lib/phone";
@@ -91,6 +96,9 @@ export interface LeadAnswers {
    */
   decidedAtLabel: string | null;
   createdAtLabel: string;
+  /** A dona de agora. Nulo = chegou pelo link geral e nenhuma vendedora ativa. */
+  sellerId: string | null;
+  sellerName: string | null;
 }
 
 /**
@@ -275,6 +283,7 @@ export function DecisionModal({
   lead,
   alerts,
   ehGestao,
+  vendedorasAtivas,
   onClose,
   onDone,
 }: {
@@ -286,6 +295,13 @@ export function DecisionModal({
    * está em `deleteLead`, que reconfere o papel no servidor.
    */
   ehGestao: boolean;
+  /**
+   * Só as ATIVAS. A lista da página inclui inativas de propósito, para o filtro
+   * achar candidatura de quem saiu da equipe; atribuir a uma inativa é recriar
+   * à mão o lead que nunca mais aparece para ninguém. `setLeadSeller` reconfere
+   * no servidor — esta lista é conveniência.
+   */
+  vendedorasAtivas: { id: string; name: string }[];
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -298,6 +314,7 @@ export function DecisionModal({
   const [codigo, setCodigo] = useState(lead.rejectionCode ?? "");
   const [justificativa, setJustificativa] = useState(lead.cautionReason ?? "");
   const [auxiliar, setAuxiliar] = useState(lead.assistantName ?? "");
+  const [dona, setDona] = useState(lead.sellerId ?? "");
 
   useEffect(() => setPortalTarget(document.body), []);
 
@@ -370,6 +387,24 @@ export function DecisionModal({
         setConfirmandoExclusao(false);
         setErro(r.error);
       }
+    });
+  }
+
+  /**
+   * FORA do "Salvar decisão", de propósito: é outra decisão, com outro diário e
+   * outras duas consequências (o card da apresentação muda de agenda e a
+   * candidatura sai do rodízio). Misturar as duas no mesmo botão faria quem
+   * quer só corrigir um status trocar a dona de uma candidatura sem perceber.
+   *
+   * `onDone` e não `onClose`: a coluna "Vendedora" da linha mudou, e o pai
+   * precisa fechar sabendo que a lista mudou.
+   */
+  function trocarDona() {
+    setErro(null);
+    start(async () => {
+      const r = await setLeadSeller({ leadId: lead.id, sellerId: dona });
+      if (r.ok) onDone();
+      else setErro(r.error);
     });
   }
 
@@ -652,6 +687,58 @@ export function DecisionModal({
                   />
                 </div>
               </div>
+
+              {/* VENDEDORA RESPONSÁVEL — só a Gestão, e com o aviso antes do
+                  clique. As duas consequências da troca (o card da
+                  apresentação muda de agenda, a candidatura sai do rodízio) não
+                  são óbvias pelo rótulo "Vendedora", e a pessoa precisa
+                  lê-las antes, não descobrir depois.
+
+                  Botão próprio, e não o "Salvar decisão": ver `trocarDona`. */}
+              {ehGestao && (
+                <div className="space-y-2 rounded-lg border border-border p-3">
+                  <Label htmlFor={`lead-dona-${lead.id}`}>Vendedora responsável</Label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <select
+                      id={`lead-dona-${lead.id}`}
+                      value={dona}
+                      onChange={(e) => setDona(e.target.value)}
+                      disabled={pending}
+                      className="h-10 min-w-56 rounded-lg border border-input bg-background px-2 text-sm"
+                    >
+                      <option value="">Sem vendedora</option>
+                      {vendedorasAtivas.map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.name}
+                        </option>
+                      ))}
+                      {/* A dona de agora SAIU da equipe: não está entre os
+                          destinos, mas mostrar "Sem vendedora" no lugar dela
+                          seria mentir sobre quem responde pela candidatura.
+                          Desabilitada porque atribuir a uma inativa é
+                          justamente o que não pode. */}
+                      {lead.sellerId &&
+                        !vendedorasAtivas.some((v) => v.id === lead.sellerId) && (
+                          <option value={lead.sellerId} disabled>
+                            {lead.sellerName ?? "Vendedora inativa"} (inativa)
+                          </option>
+                        )}
+                    </select>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={trocarDona}
+                      disabled={pending || !dona || dona === (lead.sellerId ?? "")}
+                    >
+                      {pending ? "Trocando..." : "Trocar vendedora"}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Trocar a dona move o card da apresentação para a agenda dela e tira a
+                    candidatura do rodízio.
+                  </p>
+                </div>
+              )}
 
               {/* O dropdown de motivo aparece SÓ em REPROVADO (planilha, aba
                   6), agrupado por categoria na ordem da planilha — é a ordem

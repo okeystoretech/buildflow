@@ -173,7 +173,12 @@ export default async function AnaliseClientesPage(
   const completos = ids.length
     ? await prisma.wholesaleLead.findMany({
         where: { id: { in: ids } },
-        include: { decidedBy: { select: { name: true } } },
+        include: {
+          decidedBy: { select: { name: true } },
+          // A dona de agora, pelo NOME: a ficha precisa mostrá-la mesmo quando
+          // ela já saiu da equipe e por isso não está na lista de destinos.
+          seller: { select: { name: true } },
+        },
       })
     : [];
 
@@ -310,6 +315,8 @@ export default async function AnaliseClientesPage(
         decidedByName: l.decidedBy?.name ?? null,
         decidedAtLabel: l.decidedAt ? dataHora(l.decidedAt) : null,
         createdAtLabel: dataCurta(l.createdAt),
+        sellerId: l.sellerId,
+        sellerName: l.seller?.name ?? null,
       },
     ]),
   );
@@ -413,9 +420,14 @@ export default async function AnaliseClientesPage(
     ? await prisma.user.findMany({
         where: { role: "VENDAS", salesModel: "ATACADO" },
         orderBy: { name: "asc" },
-        select: { id: true, name: true },
+        select: { id: true, name: true, active: true },
       })
     : [];
+
+  // Os DESTINOS da troca de dona são só as ativas: atribuir a uma inativa é
+  // recriar à mão o lead que não aparece para ninguém. `setLeadSeller`
+  // reconfere `active` no servidor — isto aqui é o que a tela oferece.
+  const vendedorasAtivas = vendedoras.filter((v) => v.active).map(({ id, name }) => ({ id, name }));
 
   // Preserva os filtros ao paginar.
   const pageHref = (p: number) => {
@@ -641,6 +653,7 @@ export default async function AnaliseClientesPage(
                             lead={respostas}
                             alerts={alertasPorLead.get(l.id) ?? []}
                             ehGestao={ehGestao}
+                            vendedorasAtivas={vendedorasAtivas}
                             gatilho="nome"
                           />
                         ) : (
@@ -727,6 +740,7 @@ export default async function AnaliseClientesPage(
                             lead={respostas}
                             alerts={alertasPorLead.get(l.id) ?? []}
                             ehGestao={ehGestao}
+                            vendedorasAtivas={vendedorasAtivas}
                           />
                         ) : (
                           <span className="text-xs text-muted-foreground">

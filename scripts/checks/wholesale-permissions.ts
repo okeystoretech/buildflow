@@ -7,6 +7,7 @@
 import { WholesaleLeadStatus } from "@prisma/client";
 import {
   canSeeLead,
+  canChangeLeadSeller,
   canDecideLead,
   canUseWholesaleTool,
   resolveDecision,
@@ -207,6 +208,14 @@ check(
   resolvePurchase({ purchaseState: "APROVADO", status: "APROVADO" }),
   { error: "Estado de compra inválido." },
 );
+
+// --- quem troca a dona da candidatura ---
+// Trocar a dona NÃO segue quem pode decidir: decidir é o trabalho da
+// vendedora, trocar a dona redistribui trabalho e comissão entre duas pessoas.
+check("gestão troca a dona", canChangeLeadSeller(gestao), true);
+check("vendedora de atacado não troca a dona", canChangeLeadSeller(atacado), false);
+check("vendedora de varejo não troca a dona", canChangeLeadSeller(varejo), false);
+check("financeiro não troca a dona", canChangeLeadSeller(financeiro), false);
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);

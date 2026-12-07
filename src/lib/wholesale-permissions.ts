@@ -47,6 +47,19 @@ export function canSeeLead(
   return lead.sellerId !== null && lead.sellerId === actor.userId;
 }
 
+/**
+ * TROCAR A DONA é só da Gestão, e não segue quem pode decidir.
+ *
+ * Decidir é o trabalho da vendedora; trocar a dona redistribui trabalho e
+ * comissão entre duas pessoas. Se a vendedora pudesse, ela tiraria candidatura
+ * da colega ou empurraria para ela a que não quer — e a função é `canSeeLead`
+ * mais um `role`, não uma variação dela, justamente para esta diferença ficar
+ * escrita e não depender de quem leu `canDecideLead` por último.
+ */
+export function canChangeLeadSeller(actor: WholesaleActor): boolean {
+  return canUseWholesaleTool(actor) && actor.role === "GESTAO";
+}
+
 /** Decidir segue exatamente quem pode ver. */
 export function canDecideLead(
   actor: WholesaleActor,

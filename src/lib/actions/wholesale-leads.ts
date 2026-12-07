@@ -6,6 +6,7 @@ import { requireRoleAction } from "@/lib/auth";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
 import { limitText } from "@/lib/utils";
 import {
+  canChangeLeadSeller,
   canDecideLead,
   canUseWholesaleTool,
   resolveDecision,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/wholesale-permissions";
 import { apagarCandidatura } from "@/lib/wholesale-retention";
 import { cadastrarClienteDaCandidatura } from "@/lib/wholesale-customer";
-import type { WholesaleLeadStatus } from "@prisma/client";
+import { Prisma, type WholesaleLeadStatus } from "@prisma/client";
 
 /**
  * Decisão sobre uma candidatura de atacado.
@@ -416,10 +417,96 @@ export async function deleteLead(input: { leadId: string }): Promise<ActionResul
   return actionOk(undefined);
 }
 
-/* `assignLeadSeller` (distribuicao manual da Gestao) saiu em 17/10/2026, a
- * pedido do dono: quem chega pelo link geral entra no rodizio e ganha dona
- * sozinha, passando adiante a cada dia sem avaliacao. Ver
- * src/lib/wholesale-rodizio.ts.
+/**
+ * A GESTÃO TROCA A DONA DE UMA CANDIDATURA — e a candidatura sai do rodízio.
  *
- * As duas coisas nao podiam conviver: o rodizio desfaria no dia seguinte a
- * atribuicao que a Gestao tivesse acabado de fazer. */
+ * `assignLeadSeller` existiu e saiu em 17/10/2026: o rodízio desfazia no dia
+ * seguinte a atribuição que a Gestão tinha acabado de fazer. É por isso que
+ * esta action **zera `rodizioIndice`**, e não é regra nova — o schema já
+ * define `rodizioIndice = NULL` como "veio pelo link de uma vendedora, dona
+ * fixa". Atribuição manual é dona fixa. Sem esta linha a troca dura um dia e a
+ * Gestão volta a ver a candidatura com outra pessoa, sem ninguém ter mexido.
+ *
+ * O CARD DA APRESENTAÇÃO VAI JUNTO, na mesma transação. Lead de uma vendedora
+ * com o compromisso na agenda de outra é exatamente o defeito que o rodízio já
+ * produziu uma vez: a dona do card perdia a candidatura da fila dela e recebia
+ * "sem permissão" ao confirmar a apresentação. Separar as duas escritas em duas
+ * transações recria isso na janela entre elas.
+ *
+ * POR QUE SÓ A GESTÃO (`canChangeLeadSeller`, e não `canDecideLead`): decidir é
+ * o trabalho da vendedora, trocar a dona redistribui trabalho e comissão entre
+ * duas pessoas.
+ */
+export async function setLeadSeller(input: {
+  leadId: string;
+  sellerId: string;
+}): Promise<ActionResult<{ sellerName: string }>> {
+  const actor = await atorAtual();
+  if (!actor || !canChangeLeadSeller(actor)) return actionError(WHOLESALE_DENIED_MSG);
+
+  const leadId = asText(input?.leadId);
+  const sellerId = asText(input?.sellerId);
+  if (!leadId || !sellerId) return actionError(WHOLESALE_DENIED_MSG);
+
+  const lead = await prisma.wholesaleLead.findUnique({
+    where: { id: leadId },
+    select: { id: true, sellerId: true },
+  });
+  // Indistinguível entre "não existe" e "não pode": a mesma resposta das outras
+  // actions, para não contar a existência do lead a quem não o alcança.
+  if (!lead) return actionError(WHOLESALE_DENIED_MSG);
+
+  // A vendedora destino é RELIDA DO BANCO. A lista da tela é conveniência; esta
+  // action é a autoridade, e `active: true` aqui é o que impede atribuir a
+  // alguém que saiu da equipe — a tela mostra inativas de propósito, para o
+  // filtro achar candidatura de quem já foi.
+  const destino = await prisma.user.findFirst({
+    where: { id: sellerId, role: "VENDAS", salesModel: "ATACADO", active: true },
+    select: { id: true, name: true },
+  });
+  if (!destino) return actionError("Escolha uma vendedora de Atacado ativa.");
+
+  // Dona igual à atual não grava nada: mesmo motivo do estado de compra
+  // inalterado em `setLeadPurchase` — diário cheio de não-eventos é diário que
+  // ninguém lê.
+  if (lead.sellerId === destino.id) return actionOk({ sellerName: destino.name });
+
+  try {
+    await prisma.$transaction([
+      prisma.wholesaleLead.update({
+        where: { id: lead.id },
+        data: { sellerId: destino.id, rodizioIndice: null },
+      }),
+      prisma.dailyTask.updateMany({
+        where: { leadId: lead.id },
+        data: { userId: destino.id },
+      }),
+      prisma.wholesaleLeadEvent.create({
+        data: {
+          leadId: lead.id,
+          fromSeller: lead.sellerId,
+          toSeller: destino.id,
+          actorId: actor.userId,
+        },
+      }),
+    ]);
+  } catch (err) {
+    // O índice único parcial `apresentacao_slot_unico` (userId, scheduledOn,
+    // startTime) derruba a transação quando a vendedora destino já tem uma
+    // apresentação naquele horário. Deixar estourar viraria um 500 opaco no
+    // lugar da única informação que resolve o problema de quem está na tela.
+    //
+    // P2002 conferido, e não `catch` cego: qualquer outra falha (banco fora,
+    // deadlock) ganhando esta mensagem mandaria a Gestão procurar um conflito
+    // de horário que não existe.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return actionError("Esta vendedora já tem uma apresentação neste horário.");
+    }
+    return actionError("Não foi possível trocar a vendedora. Tente de novo.");
+  }
+
+  // As DUAS telas: a dona muda na Análise de Clientes e o card muda de agenda.
+  revalidatePath("/vendas/analise-clientes");
+  revalidatePath("/vendas/tarefas");
+  return actionOk({ sellerName: destino.name });
+}
