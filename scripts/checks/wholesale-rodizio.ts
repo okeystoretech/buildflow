@@ -87,11 +87,20 @@ check("soma negativa cai dentro do array", ativas.includes(donaDoRodizio(-5, 0, 
 // ressuscitaria o defeito da §12.1: o lead girava para longe da vendedora que
 // tinha o compromisso na agenda, ela perdia a candidatura da fila e recebia
 // "sem permissao" ao confirmar a apresentacao.
-check("o where do rodizio tem as tres condicoes", WHERE_RODIZIO, {
-  rodizioIndice: { not: null },
-  decidedAt: null,
-  presentationAt: null,
-});
+// Chave por chave, e nao o objeto inteiro: `check` compara por
+// `JSON.stringify`, que depende da ORDEM das chaves. Reordenar as tres linhas
+// e no-op para o Prisma, e no objeto inteiro deixaria o portao vermelho
+// exibindo dois JSON com as mesmas chaves — um vermelho que nao diz por que.
+check("o where do rodizio olha o indice", WHERE_RODIZIO.rodizioIndice, { not: null });
+check("o where do rodizio olha o decidedAt", WHERE_RODIZIO.decidedAt, null);
+check("o where do rodizio olha o presentationAt", WHERE_RODIZIO.presentationAt, null);
+// E SO essas tres: condicao a mais estreita quem o rodizio move, e some sem
+// vermelho se a checagem so olhar as que ela conhece.
+check("o where do rodizio nao tem condicao a mais", Object.keys(WHERE_RODIZIO).sort(), [
+  "decidedAt",
+  "presentationAt",
+  "rodizioIndice",
+]);
 // Congelado porque o objeto e compartilhado pelas DUAS consultas de
 // `reconciliarRodizio` (a leitura e o where do updateMany): sem isto, uma
 // mutacao acidental numa delas mudaria a regra da outra em silencio.
@@ -101,6 +110,13 @@ check("o where do rodizio tem as tres condicoes", WHERE_RODIZIO, {
 check(
   "o where do rodizio e um objeto congelado",
   typeof WHERE_RODIZIO === "object" && WHERE_RODIZIO !== null && Object.isFrozen(WHERE_RODIZIO),
+  true,
+);
+// O de DENTRO tambem: `Object.freeze` e raso e `{ ...WHERE_RODIZIO }` e copia
+// rasa, entao as duas consultas da reconciliacao compartilham este objeto.
+check(
+  "o filtro do indice tambem e congelado",
+  Object.isFrozen(WHERE_RODIZIO.rodizioIndice),
   true,
 );
 

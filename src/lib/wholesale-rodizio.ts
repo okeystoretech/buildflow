@@ -57,9 +57,15 @@ export const RODIZIO_PASSO_MS = 24 * 60 * 60 * 1000;
  * reconciliação — a leitura e o `where` do `updateMany`. Uma mutação acidental
  * numa delas mudaria a regra da outra em silêncio. `as const` não serve: ele é
  * só do compilador, e some em runtime como todo tipo.
+ *
+ * O `{ not: null }` DE DENTRO é congelado também, e não por simetria:
+ * `Object.freeze` é raso, e `{ ...WHERE_RODIZIO }` é cópia rasa — as duas
+ * consultas apontam para o MESMO objeto interno. Sem o congelamento de dentro,
+ * o externo prometia uma proteção que não existia exatamente no lugar onde as
+ * duas consultas se tocam.
  */
 export const WHERE_RODIZIO = Object.freeze({
-  rodizioIndice: { not: null },
+  rodizioIndice: Object.freeze({ not: null }),
   decidedAt: null,
   presentationAt: null,
 });

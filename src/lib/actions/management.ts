@@ -412,11 +412,12 @@ export async function deleteUser(id: string): Promise<ActionResult<void>> {
       await tx.user.delete({ where: { id } });
     });
 
-    // DEPOIS do commit, e engolindo a falha: a exclusão já foi pedida e feita,
-    // e disco cheio ou arquivo já ausente não pode transformá-la num erro que
-    // sugere que o usuário continua lá. Mesmo padrão de `wholesale-retention`.
+    // DEPOIS do commit: a exclusão já foi pedida e feita, e falha de disco não
+    // pode transformá-la num erro que sugere que o usuário continua lá. Sem
+    // `.catch` porque `deleteUploadedFile` já não rejeita nunca — um `.catch`
+    // aqui faria o próximo leitor achar que ela rejeita, e espalhar o dele.
     for (const v of videos) {
-      await deleteUploadedFile(v.path).catch(() => {});
+      await deleteUploadedFile(v.path);
     }
 
     revalidatePath("/gestao");

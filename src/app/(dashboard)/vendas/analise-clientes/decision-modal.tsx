@@ -99,6 +99,12 @@ export interface LeadAnswers {
   /** A dona de agora. Nulo = chegou pelo link geral e nenhuma vendedora ativa. */
   sellerId: string | null;
   sellerName: string | null;
+  /**
+   * A TRILHA DE AUDITORIA, mais antiga primeiro, com texto já pronto do
+   * servidor — data formatada no fuso do negócio e a frase montada por
+   * `fraseDoEvento`. Vazia quando a candidatura nunca mudou de estado.
+   */
+  diario: { quando: string; quem: string; oque: string }[];
 }
 
 /**
@@ -706,7 +712,14 @@ export function DecisionModal({
                       disabled={pending}
                       className="h-10 min-w-56 rounded-lg border border-input bg-background px-2 text-sm"
                     >
-                      <option value="">Sem vendedora</option>
+                      {/* DESABILITADA: é o estado de hoje, não um destino. Não
+                          existe caminho para remover a dona — `setLeadSeller`
+                          recusa `""` —, e oferecer a opção como se existisse
+                          deixava a Gestão selecionando um valor que travava o
+                          botão sem dizer por que. */}
+                      <option value="" disabled>
+                        Sem vendedora
+                      </option>
                       {vendedorasAtivas.map((v) => (
                         <option key={v.id} value={v.id}>
                           {v.name}
@@ -737,6 +750,32 @@ export function DecisionModal({
                     Trocar a dona move o card da apresentação para a agenda dela e tira a
                     candidatura do rodízio.
                   </p>
+                </div>
+              )}
+
+              {/* A TRILHA DE AUDITORIA, que até 07/12/2026 não existia na tela.
+                  O diário era gravado em três eixos e lido em lugar nenhum:
+                  "quem tirou esse lead de mim, e quando?" só tinha resposta
+                  por SQL na mão, o que na prática é não ter resposta.
+
+                  Mais ANTIGO primeiro, ao contrário de um feed: isto é
+                  história de uma candidatura, e ela se lê do começo.
+
+                  Sem evento, nenhum bloco: uma caixa vazia dizendo "nada
+                  aconteceu" ocupa a ficha para não informar nada — e a maioria
+                  das candidaturas nunca mudou de estado. */}
+              {lead.diario.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Histórico</Label>
+                  <ol className="space-y-1 rounded-lg border border-border p-3 text-xs">
+                    {lead.diario.map((e, i) => (
+                      <li key={i} className="flex flex-wrap gap-x-2">
+                        <span className="text-muted-foreground">{e.quando}</span>
+                        <span>{e.oque}</span>
+                        <span className="text-muted-foreground">· {e.quem}</span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               )}
 

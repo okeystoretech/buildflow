@@ -6,6 +6,7 @@ import { AcessoNegadoAtacado } from "./tabs";
 import { AnaliseClientesPainel } from "./painel";
 import { resumoDoAtacado } from "@/lib/wholesale-dashboard";
 import { reconciliarCompras } from "@/lib/wholesale-compra";
+import { fraseDoEvento } from "@/lib/wholesale-diario";
 import { SELECT_BRAND_LABEL } from "@/lib/select-brand";
 import { shortName } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -273,6 +274,60 @@ export default async function AnaliseClientesPage(
     );
   }
 
+  // O DIÁRIO DAS CANDIDATURAS DESTA PÁGINA — uma consulta para todas, não uma
+  // por ficha: o modal é montado só quando abre, mas os dados dele vêm daqui.
+  const eventos = ids.length
+    ? await prisma.wholesaleLeadEvent.findMany({
+        where: { leadId: { in: ids } },
+        select: {
+          leadId: true,
+          fromStatus: true,
+          toStatus: true,
+          fromPurchase: true,
+          toPurchase: true,
+          fromSeller: true,
+          toSeller: true,
+          rejectionCode: true,
+          createdAt: true,
+          actor: { select: { name: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      })
+    : [];
+
+  // OS NOMES DAS VENDEDORAS QUE O DIÁRIO CITA, numa consulta só. `fromSeller`
+  // e `toSeller` guardam id sem FK para `User` de propósito (o diário sobrevive
+  // a quem saiu da equipe), então o id que não resolve é o caso NORMAL — é
+  // `fraseDoEvento` que decide o que escrever nesse caso.
+  const idsCitados = [
+    ...new Set(eventos.flatMap((e) => [e.fromSeller, e.toSeller]).filter((v): v is string => !!v)),
+  ];
+  const nomesDeVendedoras = new Map(
+    idsCitados.length
+      ? (
+          await prisma.user.findMany({
+            where: { id: { in: idsCitados } },
+            select: { id: true, name: true },
+          })
+        ).map((u) => [u.id, u.name])
+      : [],
+  );
+
+  // A frase é montada NO SERVIDOR, como as datas: o cliente recebe texto
+  // pronto. É a mesma razão de `decidedAtLabel` — formatar no navegador usaria
+  // o fuso dele, e a divergência aparece como erro de hidratação.
+  const diarioPorLead = new Map<string, LeadAnswers["diario"]>();
+  for (const e of eventos) {
+    const frase = fraseDoEvento(e, nomesDeVendedoras);
+    // Linha de eixo nenhum fica FORA da trilha, em vez de virar meia frase.
+    if (!frase) continue;
+    const lista = diarioPorLead.get(e.leadId) ?? [];
+    // `actor` nulo é o SISTEMA, não um dado faltando: é a virada automática da
+    // compra. Atribuí-la a uma pessoa seria mentira num diário de auditoria.
+    lista.push({ quando: dataHora(e.createdAt), quem: e.actor?.name ?? "Sistema", oque: frase });
+    diarioPorLead.set(e.leadId, lista);
+  }
+
   const respostasPorLead = new Map<string, LeadAnswers>(
     completos.map((l) => [
       l.id,
@@ -317,6 +372,7 @@ export default async function AnaliseClientesPage(
         createdAtLabel: dataCurta(l.createdAt),
         sellerId: l.sellerId,
         sellerName: l.seller?.name ?? null,
+        diario: diarioPorLead.get(l.id) ?? [],
       },
     ]),
   );
