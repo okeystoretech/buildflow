@@ -6,7 +6,7 @@ import { requireRoleAction } from "@/lib/auth";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validations/task";
 import { chaveDoDia, instanteDoDia } from "@/lib/agenda";
-import { cardFoiCensurado } from "@/lib/wholesale-presentation";
+import { cardFoiCensurado, apresentacaoPerdeuOHorario } from "@/lib/wholesale-presentation";
 import { atorDeUsuario } from "@/lib/wholesale-actor";
 import { Prisma } from "@prisma/client";
 
@@ -122,6 +122,12 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     // `false`.
     const naFerramenta = deCandidatura && (await atorDeUsuario(session.userId)) !== null;
     const censurado = d.censurado === true || cardFoiCensurado(deCandidatura, naFerramenta);
+
+    // Recusado ANTES da escrita, e não corrigido calado: a pessoa apagou o
+    // campo de propósito e precisa saber que não foi gravado. Ver a regra.
+    if (apresentacaoPerdeuOHorario(deCandidatura, d.startTime)) {
+      return actionError("Uma apresentação precisa de horário. Troque a hora, não a apague.");
+    }
 
     await prisma.dailyTask.update({
       where: { id: d.id },

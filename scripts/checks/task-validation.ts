@@ -14,8 +14,13 @@
 import { createTaskSchema, updateTaskSchema } from "../../src/lib/validations/task";
 
 let falhas = 0;
+// `Object.is` e nao `JSON.stringify`: `JSON.stringify(undefined)` devolve o
+// VALOR `undefined`, entao `check(nome, x, undefined)` virava
+// `undefined === undefined` e passava tambem quando `x` era uma propriedade que
+// NAO EXISTE. Metade das asserçoes deste arquivo compara contra `undefined`, e
+// elas ficariam verdes depois de um `startTime` renomeado para `start_time`.
 function check(nome: string, obtido: unknown, esperado: unknown) {
-  const ok = JSON.stringify(obtido) === JSON.stringify(esperado);
+  const ok = Object.is(obtido, esperado) || JSON.stringify(obtido) === JSON.stringify(esperado);
   if (!ok) {
     falhas++;
     console.log(`FALHOU ${nome}\n  esperado=${JSON.stringify(esperado)}\n  obtido  =${JSON.stringify(obtido)}`);
@@ -52,6 +57,14 @@ check(
 // `undefined` em `title`/`notes` e o Prisma não escreve a coluna. Virar `null`
 // aqui apagaria exatamente o dado que o veto existe para proteger.
 const ausente = createTaskSchema.parse(BASE);
+// A CHAVE TEM DE EXISTIR no objeto limpo. Sem esta linha, um campo renomeado
+// no schema deixaria as três asserções de `undefined` abaixo lendo propriedade
+// inexistente — e verdes.
+check(
+  "os quatro opcionais existem como chave quando apagados",
+  ["startTime", "endTime", "category", "notes"].filter((k) => !(k in limpo)),
+  [],
+);
 check("hora não enviada segue undefined", ausente.startTime, undefined);
 check("categoria não enviada segue undefined", ausente.category, undefined);
 check("observações não enviadas seguem undefined", ausente.notes, undefined);
@@ -84,6 +97,30 @@ check(
   updateTaskSchema.safeParse({ ...BASE, id: "t1", censurado: "sim" }).success,
   false,
 );
+
+// --- o texto longo ainda dá erro ------------------------------------------
+// O `transform` fica DEPOIS do `max` de propósito. Trocar a ordem faria o
+// vazio virar `null` antes da medida e uma categoria de 500 caracteres passaria
+// calada — um comentário dizendo isso não impede ninguém de reordenar.
+check(
+  "categoria longa demais ainda é recusada",
+  createTaskSchema.safeParse({ ...BASE, category: "x".repeat(61) }).success,
+  false,
+);
+check(
+  "observações longas demais ainda são recusadas",
+  createTaskSchema.safeParse({ ...BASE, notes: "x".repeat(1001) }).success,
+  false,
+);
+
+// --- e o schema da EDIÇÃO herda tudo isso ---------------------------------
+// Toda asserção acima roda contra `createTaskSchema`, mas quem tinha o bug era
+// `updateTask`. A herança pelo `.extend` é o que leva a correção até lá, e ela
+// mesma não estava presa em lugar nenhum.
+const edicao = updateTaskSchema.parse({ ...BASE, id: "t1", startTime: "", category: "", notes: "" });
+check("na edição, a hora apagada também vira null", edicao.startTime, null);
+check("na edição, a categoria apagada também vira null", edicao.category, null);
+check("na edição, as observações apagadas também viram null", edicao.notes, null);
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);

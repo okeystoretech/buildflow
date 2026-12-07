@@ -9,6 +9,7 @@ import { Modal } from "@/components/shared/modal";
 import { Cronometro } from "@/components/shared/cronometro";
 import { deleteFollowUp, moverFollowUp } from "@/lib/actions/followups";
 import { createTask, moveTask } from "@/lib/actions/tasks";
+import { chaveDoDia } from "@/lib/agenda";
 import {
   FOLLOWUP_STATUSES,
   FOLLOWUP_STATUS_LABEL,
@@ -199,6 +200,11 @@ export function FollowUpFichaModal({
     start(async () => {
       const criada = await createTask({
         title: tituloDaTarefa(linha),
+        // O DIA, que faltava e derrubava TODO clique em "Iniciar" com "Dados
+        // inválidos." desde que o quadro virou calendário e `scheduledOn` ficou
+        // obrigatório: a tarefa nunca era criada e o cronômetro nunca começava.
+        // Hoje no fuso do negócio, que é onde a tarefa é marcada.
+        scheduledOn: chaveDoDia(new Date()),
         startTime: horaAgora(),
         category: umAum ? "One-on-One" : "Quinzenal",
         notes: `${registro.collaboratorName} — conversa de ${diaBR(registro.heldOn)}`,

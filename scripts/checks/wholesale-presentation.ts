@@ -12,6 +12,7 @@ import {
   rotuloDeAgendamento,
   textoDoCardPara,
   cardFoiCensurado,
+  apresentacaoPerdeuOHorario,
 } from "../../src/lib/wholesale-presentation";
 
 let falhas = 0;
@@ -217,6 +218,27 @@ for (const [deCandidatura, daFerramenta] of [
     cardFoiCensurado(deCandidatura, daFerramenta),
   );
 }
+
+// --- apagar a HORA de uma apresentacao nao e remarcar ---------------------
+// O campo Inicio fica EDITAVEL no card censurado de proposito — o aviso promete
+// que "o dia, a hora e a categoria continuam seus". Trocar a hora e remarcar e
+// esta certo. APAGAR e outra coisa: o indice unico parcial que impede duas
+// apresentacoes da mesma vendedora no mesmo horario e
+// (userId, scheduledOn, startTime) WHERE leadId IS NOT NULL, e no Postgres
+// nulos sao DISTINTOS num indice unico — com a hora nula a linha sai de baixo
+// da protecao. Pior: `intervaloDe` passa a tratar o card como "dia inteiro", o
+// formulario publico volta a oferecer aquela hora, e `WholesaleLead.presentationAt`
+// continua dizendo 14:30. Duas lojistas no mesmo horario, sem nenhum aviso.
+//
+// `undefined` NAO e perda: e a coluna que o cliente nao mandou, e o veto do
+// card censurado depende exatamente disso. So o `null` — a pessoa apagou — e
+// recusado.
+check("apagou a hora de uma apresentacao: recusa", apresentacaoPerdeuOHorario(true, null), true);
+check("trocou a hora de uma apresentacao: passa", apresentacaoPerdeuOHorario(true, "09:30"), false);
+check("coluna nao enviada nao e apagamento", apresentacaoPerdeuOHorario(true, undefined), false);
+// Tarefa manual sem hora e legitima e sempre foi: e a tarefa de "dia inteiro".
+check("tarefa manual pode ficar sem hora", apresentacaoPerdeuOHorario(false, null), false);
+check("tarefa manual com hora, idem", apresentacaoPerdeuOHorario(false, "09:30"), false);
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);

@@ -166,6 +166,32 @@ export function textosDaApresentacao(args: {
  * Pura e com checagem de propósito: a regra anterior vivia solta dentro do
  * `map` da página, que é Server Component e nenhuma checagem alcança.
  */
+/**
+ * APAGAR A HORA DE UMA APRESENTAÇÃO NÃO É REMARCAR, e por isso é recusado.
+ *
+ * O campo Início fica editável no card censurado de propósito: o aviso promete
+ * que "o dia, a hora e a categoria continuam seus", e trocar 14:30 por 09:30 é
+ * remarcar — o compromisso continua existindo numa hora. Apagar é outra coisa.
+ *
+ * O índice único parcial que impede duas apresentações da mesma vendedora no
+ * mesmo horário é `(userId, scheduledOn, startTime) WHERE leadId IS NOT NULL`,
+ * e no Postgres nulos são DISTINTOS num índice único: com a hora nula a linha
+ * sai de baixo da própria proteção. Junto disso, `intervaloDe` passa a tratar o
+ * card como tarefa de dia inteiro, então o formulário público volta a oferecer
+ * aquela hora — enquanto `WholesaleLead.presentationAt` continua dizendo 14:30.
+ * O desfecho é duas lojistas marcadas com a mesma vendedora na mesma hora, e
+ * ninguém avisado.
+ *
+ * `undefined` NÃO é apagamento: é a coluna que o cliente não mandou, e o veto
+ * do card censurado depende exatamente dessa diferença. Só o `null` é recusado.
+ */
+export function apresentacaoPerdeuOHorario(
+  deCandidatura: boolean,
+  startTime: string | null | undefined,
+): boolean {
+  return deCandidatura && startTime === null;
+}
+
 export function cardFoiCensurado(
   deCandidatura: boolean,
   daFerramentaDeAtacado: boolean,
