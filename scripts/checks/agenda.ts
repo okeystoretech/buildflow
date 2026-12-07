@@ -11,6 +11,7 @@ import {
   proximaEtapa,
   STATUS_META,
   chaveDoDia,
+  horaDoDia,
   diaDaSemana,
   faixaDeHoras,
   horaCurta,
@@ -37,6 +38,19 @@ for (const chave of ["2026-01-01", "2026-02-28", "2026-12-02", "2027-03-10", "20
 }
 
 // A meia-noite do fuso do negocio e 03:00Z — e e isso que a coluna guarda.
+// A HORA DO MESMO INSTANTE, e o par de `chaveDoDia`. Quem marca uma tarefa
+// "agora" precisa das duas metades no MESMO relogio: dia no fuso do negocio e
+// hora no do navegador produzem um par que nunca existiu — 22:30 de Brasilia
+// virando dia 07 as 01:30, que cai na linha da 01h da vespera na grade.
+check("hora do instante, no fuso do negocio", horaDoDia(new Date("2026-12-08T01:30:00.000Z")), "22:30");
+// A virada do dia e onde os dois fusos se separam: 02:00Z do dia 11 e 23:00 do
+// dia 10 aqui, e dia e hora tem de contar a MESMA historia.
+check("virada do dia: a hora acompanha o dia", horaDoDia(new Date("2027-03-11T02:00:00.000Z")), "23:00");
+check("virada do dia: e o dia e o de ca", chaveDoDia(new Date("2027-03-11T02:00:00.000Z")), "2027-03-10");
+// Meia-noite exata nao pode virar "24:00", que e o que `hour12: false` faz em
+// alguns ambientes e quebraria o regex "HH:MM" do schema.
+check("meia-noite e 00:00, nunca 24:00", horaDoDia(new Date("2026-12-02T03:00:00.000Z")), "00:00");
+
 check("meia-noite em Brasilia e 03:00Z", instanteDoDia("2026-12-02").toISOString(), "2026-12-02T03:00:00.000Z");
 
 // --- A VIRADA DO DIA, que e a razao deste modulo existir ---------------------

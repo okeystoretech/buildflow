@@ -166,6 +166,13 @@ export function textosDaApresentacao(args: {
  * Pura e com checagem de propósito: a regra anterior vivia solta dentro do
  * `map` da página, que é Server Component e nenhuma checagem alcança.
  */
+export function cardFoiCensurado(
+  deCandidatura: boolean,
+  daFerramentaDeAtacado: boolean,
+): boolean {
+  return deCandidatura && !daFerramentaDeAtacado;
+}
+
 /**
  * APAGAR A HORA DE UMA APRESENTAÇÃO NÃO É REMARCAR, e por isso é recusado.
  *
@@ -190,13 +197,6 @@ export function apresentacaoPerdeuOHorario(
   startTime: string | null | undefined,
 ): boolean {
   return deCandidatura && startTime === null;
-}
-
-export function cardFoiCensurado(
-  deCandidatura: boolean,
-  daFerramentaDeAtacado: boolean,
-): boolean {
-  return deCandidatura && !daFerramentaDeAtacado;
 }
 
 /**

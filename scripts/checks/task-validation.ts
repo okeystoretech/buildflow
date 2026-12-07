@@ -14,11 +14,17 @@
 import { createTaskSchema, updateTaskSchema } from "../../src/lib/validations/task";
 
 let falhas = 0;
-// `Object.is` e nao `JSON.stringify`: `JSON.stringify(undefined)` devolve o
-// VALOR `undefined`, entao `check(nome, x, undefined)` virava
-// `undefined === undefined` e passava tambem quando `x` era uma propriedade que
-// NAO EXISTE. Metade das asserçoes deste arquivo compara contra `undefined`, e
-// elas ficariam verdes depois de um `startTime` renomeado para `start_time`.
+// `Object.is` primeiro, `JSON.stringify` como reserva para objeto e lista.
+//
+// O QUE ISTO **NAO** RESOLVE: comparar contra `undefined` continua cego a
+// propriedade que NAO EXISTE — `Object.is(obj.naoExiste, undefined)` e `true`,
+// exatamente como o `JSON.stringify` era, porque ler chave ausente devolve
+// `undefined` e o JavaScript nao oferece como distinguir os dois dentro de
+// `check`. Quem protege contra um `startTime` renomeado nao e o comparador: e
+// a asserçao contra `null` logo abaixo, e a contagem de chaves de `ausente`.
+// Escrito aqui porque a versao anterior deste comentario afirmava o contrario,
+// e um comentario errado autoriza a proxima pessoa a escrever asserçao que nao
+// pode falhar.
 function check(nome: string, obtido: unknown, esperado: unknown) {
   const ok = Object.is(obtido, esperado) || JSON.stringify(obtido) === JSON.stringify(esperado);
   if (!ok) {
@@ -57,9 +63,26 @@ check(
 // `undefined` em `title`/`notes` e o Prisma não escreve a coluna. Virar `null`
 // aqui apagaria exatamente o dado que o veto existe para proteger.
 const ausente = createTaskSchema.parse(BASE);
-// A CHAVE TEM DE EXISTIR no objeto limpo. Sem esta linha, um campo renomeado
-// no schema deixaria as três asserções de `undefined` abaixo lendo propriedade
-// inexistente — e verdes.
+// A CHAVE NEM EXISTE, e é disso que o Prisma vive.
+//
+// O Zod OMITE o opcional ausente do objeto de saída — `ausente` tem duas
+// chaves, não seis. É por isso que o Prisma não escreve a coluna: não é
+// "a chave está lá valendo `undefined`", é "a chave não veio". E é exatamente
+// nisso que o veto do card censurado se apoia ao mandar `undefined` em
+// `title`/`notes`.
+//
+// Esta é a asserção que um campo renomeado derruba. As três abaixo, que
+// comparam contra `undefined`, NÃO derrubam — `ausente.startTime` e
+// `ausente.start_time` são as duas `undefined`. Elas documentam a leitura;
+// quem prende o schema é esta e as de `null` acima.
+check("o parse sem opcionais devolve só os obrigatórios", Object.keys(ausente).sort(), ["scheduledOn", "title"]);
+check(
+  "nenhum dos quatro opcionais vira chave presente",
+  ["startTime", "endTime", "category", "notes"].filter((k) => k in ausente),
+  [],
+);
+// E no objeto APAGADO as quatro chaves existem, porque `null` é um valor e
+// precisa chegar ao Prisma para apagar a coluna. É o contraste que importa.
 check(
   "os quatro opcionais existem como chave quando apagados",
   ["startTime", "endTime", "category", "notes"].filter((k) => !(k in limpo)),

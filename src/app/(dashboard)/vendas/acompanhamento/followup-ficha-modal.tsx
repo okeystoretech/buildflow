@@ -9,7 +9,7 @@ import { Modal } from "@/components/shared/modal";
 import { Cronometro } from "@/components/shared/cronometro";
 import { deleteFollowUp, moverFollowUp } from "@/lib/actions/followups";
 import { createTask, moveTask } from "@/lib/actions/tasks";
-import { chaveDoDia } from "@/lib/agenda";
+import { chaveDoDia, horaDoDia, instanteDoDia } from "@/lib/agenda";
 import {
   FOLLOWUP_STATUSES,
   FOLLOWUP_STATUS_LABEL,
@@ -70,10 +70,16 @@ function Bloco({ titulo, texto }: { titulo: string; texto: string | null }) {
  */
 const tituloDaTarefa = (linha: string) => linha.trim().slice(0, 200);
 
-/** "HH:MM" de agora, no relógio do navegador (o mesmo que vai ler de volta). */
+/**
+ * "HH:MM" de agora, NO FUSO DO NEGÓCIO — o mesmo relógio de `scheduledOn`.
+ *
+ * Era o relógio do navegador, e o dia ao lado passou a vir daqui: um gestor com
+ * a máquina em UTC clicando às 01:30Z de 08/12 gravava dia 07 às 01:30, um par
+ * que nunca aconteceu, e o card caía na linha da 01h da véspera. As duas
+ * metades de "agora" vêm do mesmo lugar agora.
+ */
 function horaAgora(): string {
-  const d = new Date();
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return horaDoDia(new Date());
 }
 
 /**
@@ -90,9 +96,12 @@ function horaAgora(): string {
  */
 function instanteDe(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return d.getTime();
+  // Reconstruído no MESMO fuso em que `horaAgora` gravou. Com `setHours` do
+  // navegador aqui e o fuso do negócio lá, o cronômetro de quem está fora de
+  // Brasília nasceria com horas de diferença — mover só uma das pontas é pior
+  // que não mover nenhuma. Somar minutos à meia-noite é exato porque
+  // São Paulo não tem horário de verão desde 2019.
+  return instanteDoDia(chaveDoDia(new Date())).getTime() + (h * 60 + m) * 60_000;
 }
 
 /**

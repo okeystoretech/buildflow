@@ -27,6 +27,28 @@ export function chaveDoDia(d: Date): string {
 }
 
 /**
+ * A hora de um instante, "HH:MM", no fuso do negócio. O PAR de `chaveDoDia`.
+ *
+ * Existe porque as duas metades de "agora" têm de vir do MESMO relógio. Marcar
+ * a tarefa com o dia daqui e a hora do navegador produz um par que nunca
+ * existiu: 22:30 de Brasília gravado como dia 07 às 01:30 cai na linha da 01h
+ * da véspera na grade. `tasks-board.tsx` já tinha tropeçado nisso pelo lado do
+ * dia e resolveu tomando o hoje do servidor.
+ *
+ * `hour12: false` e não `hourCycle`: em alguns ambientes o primeiro devolve
+ * "24:00" para a meia-noite, que o regex "HH:MM" do schema recusaria. O
+ * `en-GB` entrega "00:00", e a checagem prende isso.
+ */
+export function horaDoDia(d: Date): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: FUSO_NEGOCIO,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+/**
  * O instante que a coluna `scheduledOn` guarda para uma chave: meia-noite no
  * fuso do negócio. É o par exato de `chaveDoDia` — `chaveDoDia(instanteDoDia(k))`
  * devolve `k` para toda chave válida, e é isso que a checagem prende.
