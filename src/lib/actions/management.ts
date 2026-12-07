@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRoleAction, hashPassword } from "@/lib/auth";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
 import { delegateDe } from "@/lib/entidade-permitida";
+import { deleteUploadedFile } from "@/lib/image";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import type { Role, PaymentDisposition, SalesModel, OrderStatus } from "@prisma/client";
 
@@ -395,12 +396,29 @@ export async function deleteUser(id: string): Promise<ActionResult<void>> {
     if (orders > 0 || deliveries > 0) {
       return actionError("Usuário tem pedidos/entregas vinculados. Desative em vez de excluir.");
     }
+    // Os caminhos dos vídeos de apresentação, LIDOS ANTES: a linha de
+    // `WholesaleVideo` cai por cascade junto com o usuário, e depois dela o
+    // caminho do arquivo não existe em lugar nenhum — o vídeo ficaria órfão no
+    // volume para sempre, sem nenhuma consulta que o mostre.
+    const videos = await prisma.wholesaleVideo.findMany({
+      where: { userId: id },
+      select: { path: true },
+    });
+
     // Notification tem RESTRICT no banco; apaga as do usuário antes de excluí-lo.
     // SalesGoal cai por cascade automaticamente.
     await prisma.$transaction(async (tx) => {
       await tx.notification.deleteMany({ where: { userId: id } });
       await tx.user.delete({ where: { id } });
     });
+
+    // DEPOIS do commit, e engolindo a falha: a exclusão já foi pedida e feita,
+    // e disco cheio ou arquivo já ausente não pode transformá-la num erro que
+    // sugere que o usuário continua lá. Mesmo padrão de `wholesale-retention`.
+    for (const v of videos) {
+      await deleteUploadedFile(v.path).catch(() => {});
+    }
+
     revalidatePath("/gestao");
     return actionOk(undefined);
   } catch (err) {
