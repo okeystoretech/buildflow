@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { Prisma, WholesaleBrand, WholesaleLeadStatus, WholesalePurchaseState } from "@prisma/client";
 import { normalizeCnpj, phoneMatchKeys } from "@/lib/wholesale-identity";
-import { donaDoRodizio, voltasDoRodizio } from "@/lib/wholesale-rodizio";
+import { donaDoRodizio, voltasDoRodizio, WHERE_RODIZIO } from "@/lib/wholesale-rodizio";
 import {
   canUseWholesaleTool,
   PURCHASE_STATES,
@@ -244,20 +244,14 @@ async function reconciliarRodizio(agora = new Date()): Promise<void> {
   try {
     const [pendentes, ativas] = await Promise.all([
       prisma.wholesaleLead.findMany({
-        // `presentationAt: null` — MARCAR APRESENTAÇÃO PARA O RODÍZIO.
+        // QUEM O RODÍZIO MOVE: as três condições vivem em `WHERE_RODIZIO`
+        // (wholesale-rodizio.ts), com o porquê de cada uma e uma checagem que
+        // prende a forma. Estavam escritas aqui, e eram as únicas linhas da
+        // regra que o portão não vigiava — ver §13.7 de 2026-12-07.
         //
-        // O card da apresentação nasce em `DailyTask.userId` com a vendedora
-        // sorteada NAQUELE instante e fica lá. O lead, sem esta condição,
-        // continuava girando um dia por vez, e no dia seguinte a dona era
-        // outra: a vendedora com o compromisso na agenda perdia a candidatura
-        // da fila dela e passava a receber "sem permissão" ao confirmar a
-        // apresentação, enquanto a nova dona não sabia que o compromisso
-        // existia. Visto nos dados em 04/12/2026.
-        //
-        // Parar de girar é coerente com a razão de ser do rodízio, que é
-        // distribuir quem ainda NÃO tem dona de fato: marcar apresentação é
-        // assumir a candidatura.
-        where: { rodizioIndice: { not: null }, decidedAt: null, presentationAt: null },
+        // Spread e não a referência: o objeto é congelado, e o Prisma recebe
+        // uma cópia em vez do original compartilhado.
+        where: { ...WHERE_RODIZIO },
         select: { id: true, rodizioIndice: true, createdAt: true, sellerId: true },
       }),
       // Ordem ESTÁVEL por id. Por nome, uma vendedora que casa e troca o
@@ -284,11 +278,14 @@ async function reconciliarRodizio(agora = new Date()): Promise<void> {
 
     for (const [sellerId, ids] of porDestino) {
       await prisma.wholesaleLead.updateMany({
-        // As duas condições de novo no WHERE, e não só na leitura acima: entre
-        // ler e escrever, alguém pode ter avaliado a candidatura ou marcado a
+        // AS MESMAS CONDIÇÕES DE NOVO, e não só na leitura acima: entre ler e
+        // escrever, alguém pode ter avaliado a candidatura ou marcado a
         // apresentação. Sem isto, o rodízio tiraria das mãos de quem acabou de
         // decidir, ou de quem acabou de receber o compromisso na agenda.
-        where: { id: { in: ids }, decidedAt: null, presentationAt: null },
+        //
+        // Reusa a mesma constante da leitura: enquanto eram duas listas
+        // escritas à mão, nada obrigava a segunda a acompanhar a primeira.
+        where: { id: { in: ids }, ...WHERE_RODIZIO },
         data: { sellerId },
       });
     }

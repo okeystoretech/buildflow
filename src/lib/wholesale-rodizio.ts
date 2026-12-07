@@ -28,6 +28,43 @@
 export const RODIZIO_PASSO_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * QUEM O RODÍZIO MOVE — as três condições, num lugar só.
+ *
+ * Vive aqui, e não solto dentro do `where` de `reconciliarRodizio`, por uma
+ * razão de vigilância: condição dentro de consulta do Prisma é SQL, e as
+ * checagens desta base são todas de função pura. As três linhas mais
+ * importantes da regra eram justamente as que nenhuma checagem encostava — um
+ * refactor que apagasse uma delas passava pelo portão inteiro sem um vermelho.
+ * Agora `scripts/checks/wholesale-rodizio.ts` prende a forma deste objeto.
+ *
+ * `rodizioIndice: { not: null }` — veio pelo LINK GERAL. Candidatura que
+ * chegou pelo link de uma vendedora tem dona fixa e nunca girou.
+ *
+ * `decidedAt: null` — ainda não foi avaliada. O rodízio existe para distribuir
+ * trabalho pendente; candidatura julgada não volta para a fila.
+ *
+ * `presentationAt: null` — NÃO TEM APRESENTAÇÃO MARCADA, e esta é a que custou
+ * caro. O card da apresentação nasce em `DailyTask.userId` com a vendedora
+ * sorteada NAQUELE instante e fica lá. Sem esta condição o lead continuava
+ * girando um dia por vez, e no dia seguinte a dona era outra: a vendedora com
+ * o compromisso na agenda perdia a candidatura da fila dela e passava a
+ * receber "sem permissão" ao confirmar a apresentação, enquanto a nova dona
+ * não sabia que o compromisso existia. Visto nos dados em 04/12/2026. Parar de
+ * girar é coerente com a razão de ser do rodízio, que é distribuir quem ainda
+ * NÃO tem dona de fato: marcar apresentação é assumir a candidatura.
+ *
+ * CONGELADO porque o objeto é compartilhado pelas duas consultas da
+ * reconciliação — a leitura e o `where` do `updateMany`. Uma mutação acidental
+ * numa delas mudaria a regra da outra em silêncio. `as const` não serve: ele é
+ * só do compilador, e some em runtime como todo tipo.
+ */
+export const WHERE_RODIZIO = Object.freeze({
+  rodizioIndice: { not: null },
+  decidedAt: null,
+  presentationAt: null,
+});
+
+/**
  * Quantas vezes a candidatura já passou adiante desde que chegou.
  *
  * `Math.floor` e não arredondamento: às 23h59 do primeiro dia ela ainda é da

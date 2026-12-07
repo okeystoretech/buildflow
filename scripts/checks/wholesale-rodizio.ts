@@ -12,6 +12,7 @@ import {
   RODIZIO_PASSO_MS,
   voltasDoRodizio,
   donaDoRodizio,
+  WHERE_RODIZIO,
 } from "../../src/lib/wholesale-rodizio";
 
 let falhas = 0;
@@ -74,6 +75,34 @@ check("uma vendedora so: sempre ela", donaDoRodizio(7, 99, ["ana"]), "ana");
 // JavaScript, e array[-1] e undefined — que viraria sellerId undefined.
 check("soma negativa nao devolve undefined", donaDoRodizio(-5, 0, ativas) !== undefined, true);
 check("soma negativa cai dentro do array", ativas.includes(donaDoRodizio(-5, 0, ativas) as never), true);
+
+// --- o WHERE do rodizio ----------------------------------------------------
+// TRIPWIRE, e nao teste de comportamento: isto nao prova que a reconciliacao
+// esta certa, prova que ninguem apagou uma condicao sem perceber.
+//
+// As tres condicoes decidem QUEM o rodizio move, e viviam soltas dentro de um
+// `where` do Prisma — que e SQL, e por isso nenhuma das 60 checagens desta
+// base (todas de funcao pura) encostava nelas. Um refactor que apagasse
+// `presentationAt: null` passaria pelo portao inteiro em silencio e
+// ressuscitaria o defeito da §12.1: o lead girava para longe da vendedora que
+// tinha o compromisso na agenda, ela perdia a candidatura da fila e recebia
+// "sem permissao" ao confirmar a apresentacao.
+check("o where do rodizio tem as tres condicoes", WHERE_RODIZIO, {
+  rodizioIndice: { not: null },
+  decidedAt: null,
+  presentationAt: null,
+});
+// Congelado porque o objeto e compartilhado pelas DUAS consultas de
+// `reconciliarRodizio` (a leitura e o where do updateMany): sem isto, uma
+// mutacao acidental numa delas mudaria a regra da outra em silencio.
+// `typeof` junto de proposito: `Object.isFrozen(undefined)` devolve `true`, e
+// sozinha esta linha passaria com o export apagado — uma checagem que so
+// aprova e um tripwire desarmado.
+check(
+  "o where do rodizio e um objeto congelado",
+  typeof WHERE_RODIZIO === "object" && WHERE_RODIZIO !== null && Object.isFrozen(WHERE_RODIZIO),
+  true,
+);
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);
