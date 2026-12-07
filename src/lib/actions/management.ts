@@ -4,11 +4,31 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRoleAction, hashPassword } from "@/lib/auth";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
+import { delegateDe } from "@/lib/entidade-permitida";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import type { Role, PaymentDisposition, SalesModel, OrderStatus } from "@prisma/client";
 
-// Entidades simples com apenas "name".
-type SimpleEntity = "store" | "orderType" | "shippingMethod" | "paymentMethod" | "bank";
+/**
+ * Entidades simples com apenas "name" — e a lista que o runtime confere.
+ *
+ * O tipo sai DESTE array. Escrito a mao, como estava, ele era so do compilador:
+ * as quatro actions abaixo faziam `(prisma as any)[entity]` sem conferir nada
+ * em tempo de execucao. Ver `delegateDe` e §13.2 de 2026-12-07.
+ */
+const SIMPLE_ENTITIES = ["store", "orderType", "shippingMethod", "paymentMethod", "bank"] as const;
+type SimpleEntity = (typeof SIMPLE_ENTITIES)[number];
+
+/**
+ * Desativar e excluir alcancam duas tabelas a mais que criar e renomear.
+ *
+ * `operation` e renomeada por `renameOperation` (tem codigo e nome, campos
+ * separados) e `paymentStatusOption` e criada por `finCreatePaymentStatus`
+ * (tem `disposition`) — nenhuma das duas cabe no caminho generico de criar e
+ * renomear, mas as duas se desativam e se excluem como qualquer cadastro.
+ */
+const SIMPLE_ENTITIES_EXTRA = [...SIMPLE_ENTITIES, "operation", "paymentStatusOption"] as const;
+
+const CADASTRO_INVALIDO = "Cadastro inválido.";
 
 export async function createSimple(
   entity: SimpleEntity,
@@ -16,8 +36,11 @@ export async function createSimple(
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
+    // PERMISSAO -> LISTA BRANCA -> REGRA DE NEGOCIO, sempre nesta ordem.
+    const tabela = delegateDe(prisma, entity, SIMPLE_ENTITIES);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
     if (!name.trim()) return actionError("Nome obrigatorio.");
-    await (prisma as any)[entity].create({ data: { name: name.trim() } });
+    await tabela.create({ data: { name: name.trim() } });
     revalidatePath("/gestao");
     return actionOk(undefined);
   } catch (err) {
@@ -26,13 +49,15 @@ export async function createSimple(
 }
 
 export async function toggleSimple(
-  entity: SimpleEntity | "operation" | "paymentStatusOption",
+  entity: (typeof SIMPLE_ENTITIES_EXTRA)[number],
   id: string,
   active: boolean,
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
-    await (prisma as any)[entity].update({ where: { id }, data: { active } });
+    const tabela = delegateDe(prisma, entity, SIMPLE_ENTITIES_EXTRA);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
+    await tabela.update({ where: { id }, data: { active } });
     revalidatePath("/gestao");
     return actionOk(undefined);
   } catch (err) {
@@ -48,8 +73,10 @@ export async function renameSimple(
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
+    const tabela = delegateDe(prisma, entity, SIMPLE_ENTITIES);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
     if (!name.trim()) return actionError("Nome obrigatório.");
-    await (prisma as any)[entity].update({ where: { id }, data: { name: name.trim() } });
+    await tabela.update({ where: { id }, data: { name: name.trim() } });
     revalidatePath("/gestao");
     return actionOk(undefined);
   } catch (err) {
@@ -59,11 +86,16 @@ export async function renameSimple(
 
 // Exclui entidade simples (bloqueia se houver pedidos vinculados, quando aplicavel).
 export async function deleteSimple(
-  entity: SimpleEntity | "operation" | "paymentStatusOption",
+  entity: (typeof SIMPLE_ENTITIES_EXTRA)[number],
   id: string,
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["GESTAO"]);
+    // ANTES do mapa `fk`: com um `entity` desconhecido, `fk[entity]` vinha
+    // `undefined`, o `if` abaixo era pulado inteiro e o `delete` seguia direto.
+    // Era esse `undefined` o furo, nao o mapa.
+    const tabela = delegateDe(prisma, entity, SIMPLE_ENTITIES_EXTRA);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
     // checa vinculo com pedidos para entidades que o possuem
     const fk: Record<string, string | null> = {
       store: "storeId", orderType: "orderTypeId", operation: "operationId",
@@ -75,7 +107,7 @@ export async function deleteSimple(
       const count = await prisma.order.count({ where: { [field]: id } as any });
       if (count > 0) return actionError(`Não é possível excluir: ${count} pedido(s) vinculado(s). Desative em vez de excluir.`);
     }
-    await (prisma as any)[entity].delete({ where: { id } });
+    await tabela.delete({ where: { id } });
     revalidatePath("/gestao");
     return actionOk(undefined);
   } catch (err) {

@@ -11,6 +11,7 @@ import {
   validateUploadDataUrl,
 } from "@/lib/image";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
+import { delegateDe } from "@/lib/entidade-permitida";
 import { PENDING_PAYMENT_STATUS_NAME, PAYMENT_CONFIRMED_NOTE } from "@/lib/finance-constants";
 import { emitOrderUpdated } from "@/lib/realtime/emit";
 import { sendPushToUser } from "@/lib/push";
@@ -579,14 +580,30 @@ export async function finCreatePaymentStatus(
   }
 }
 
+/**
+ * OS CADASTROS QUE A TELA DO FINANCEIRO MEXE, e a lista que o runtime confere.
+ *
+ * As tres actions abaixo recebem o nome da tabela porque servem a tres paineis
+ * com um `CrudTable` so. O tipo sai DESTE array (e nao o contrario): escrito a
+ * mao, ele divergia da lista conferida em tempo de execucao — que era nenhuma.
+ * Ver `delegateDe` e §13.1 de 2026-12-07.
+ */
+const ENTIDADES_FIN = ["paymentMethod", "bank", "paymentStatusOption"] as const;
+type EntidadeFin = (typeof ENTIDADES_FIN)[number];
+
+const CADASTRO_INVALIDO = "Cadastro inválido.";
+
 export async function finToggle(
-  entity: "paymentMethod" | "bank" | "paymentStatusOption",
+  entity: EntidadeFin,
   id: string,
   active: boolean,
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["FINANCEIRO", "GESTAO"]);
-    await (prisma as any)[entity].update({ where: { id }, data: { active } });
+    // PERMISSAO -> LISTA BRANCA -> REGRA DE NEGOCIO, sempre nesta ordem.
+    const tabela = delegateDe(prisma, entity, ENTIDADES_FIN);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
+    await tabela.update({ where: { id }, data: { active } });
     revalidatePath("/financeiro");
     return actionOk(undefined);
   } catch (err) {
@@ -595,14 +612,16 @@ export async function finToggle(
 }
 
 export async function finRename(
-  entity: "paymentMethod" | "bank" | "paymentStatusOption",
+  entity: EntidadeFin,
   id: string,
   name: string,
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["FINANCEIRO", "GESTAO"]);
+    const tabela = delegateDe(prisma, entity, ENTIDADES_FIN);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
     if (!name.trim()) return actionError("Nome obrigatório.");
-    await (prisma as any)[entity].update({ where: { id }, data: { name: name.trim() } });
+    await tabela.update({ where: { id }, data: { name: name.trim() } });
     revalidatePath("/financeiro");
     return actionOk(undefined);
   } catch (err) {
@@ -611,17 +630,23 @@ export async function finRename(
 }
 
 export async function finDelete(
-  entity: "paymentMethod" | "bank" | "paymentStatusOption",
+  entity: EntidadeFin,
   id: string,
 ): Promise<ActionResult<void>> {
   try {
     await requireRoleAction(["FINANCEIRO", "GESTAO"]);
+    // ANTES da contagem, e nao depois: com `entity: "user"` a trava abaixo
+    // contava pedidos cujo `paymentStatusId` era o id de um usuario, achava
+    // ZERO e liberava o `delete`. A lista branca e o que torna a contagem uma
+    // regra de negocio em vez da unica (e furada) defesa do caminho.
+    const tabela = delegateDe(prisma, entity, ENTIDADES_FIN);
+    if (!tabela) return actionError(CADASTRO_INVALIDO);
     if (entity !== "bank") {
       const field = entity === "paymentMethod" ? "paymentMethodId" : "paymentStatusId";
       const count = await prisma.order.count({ where: { [field]: id } as any });
       if (count > 0) return actionError(`Não é possível excluir: ${count} pedido(s) vinculado(s). Desative em vez de excluir.`);
     }
-    await (prisma as any)[entity].delete({ where: { id } });
+    await tabela.delete({ where: { id } });
     revalidatePath("/financeiro");
     return actionOk(undefined);
   } catch (err) {
