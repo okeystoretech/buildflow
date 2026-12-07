@@ -63,7 +63,12 @@ function contatoDoCard(
   /** `null` para quem não é da ferramenta de atacado (FINANCEIRO, por exemplo). */
   ator: WholesaleActor | null,
 ): TarefaDaAgenda["contato"] {
-  if (!t.lead || !t.lead.presentationAt) return null;
+  // `!ator` É PARTE DA GUARDA DE SAÍDA, e não só do `podeConfirmar` lá embaixo.
+  // A decisão 17 tira o FINANCEIRO da ferramenta de atacado, e é como `ator`
+  // nulo que isso chega aqui. Sem esta condição só os BOTÕES sumiam: o bloco
+  // continuava montado, com o telefone cru da lojista e o link de WhatsApp
+  // dentro, para um perfil que foi excluído da ferramenta de propósito.
+  if (!t.lead || !t.lead.presentationAt || !ator) return null;
   const video = videoDe.get(`${t.userId}:${t.lead.brand}`) ?? null;
   return {
     leadId: t.lead.id,
@@ -186,19 +191,25 @@ export default async function TarefasPage(props: {
   // não uma por card. Numa visão de mês com vinte apresentações, o `include`
   // teria pedido a mesma linha vinte vezes.
   const donos = [...new Set(linhas.filter((t) => t.lead).map((t) => t.userId))];
-  const videos = donos.length
-    ? await prisma.wholesaleVideo.findMany({
-        where: { userId: { in: donos } },
-        select: { userId: true, brand: true, path: true, sizeBytes: true },
-      })
-    : [];
-  const videoDe = new Map(videos.map((v) => [`${v.userId}:${v.brand}`, v]));
 
-  // O ATOR DO ATACADO, uma vez para a tela, e só quando há card de candidatura:
-  // numa agenda sem apresentação nenhuma esta leitura não tem o que decidir.
-  // Relido do banco pelo helper da casa, porque `requireRole` libera o PAPEL e
-  // não o escopo de venda — é a mesma regra da Análise de Clientes.
-  const ator = donos.length ? await atorDeUsuario(session.userId) : null;
+  // AS DUAS JUNTAS, e não uma depois da outra: nada do ator depende do vídeo
+  // nem o contrário, então em sequência a tela esperava duas idas ao banco
+  // onde cabia uma. Cada posição guarda o próprio `donos.length ? ... : null`
+  // — numa agenda sem apresentação nenhuma, nenhuma das duas tem o que buscar.
+  //
+  // O ATOR DO ATACADO é lido uma vez para a tela inteira, e relido do banco
+  // pelo helper da casa, porque `requireRole` libera o PAPEL e não o escopo de
+  // venda — é a mesma regra da Análise de Clientes.
+  const [videos, ator] = await Promise.all([
+    donos.length
+      ? prisma.wholesaleVideo.findMany({
+          where: { userId: { in: donos } },
+          select: { userId: true, brand: true, path: true, sizeBytes: true },
+        })
+      : Promise.resolve([]),
+    donos.length ? atorDeUsuario(session.userId) : Promise.resolve(null),
+  ]);
+  const videoDe = new Map(videos.map((v) => [`${v.userId}:${v.brand}`, v]));
 
   const tarefas: TarefaDaAgenda[] = linhas.map((t) => ({
     id: t.id,
