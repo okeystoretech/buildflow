@@ -1720,22 +1720,33 @@ model WholesaleLeadEvent {
   leadId String
   lead   WholesaleLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
-  /// UM EVENTO É DE STATUS **OU** DE COMPRA, nunca dos dois e nunca de nenhum.
+  /// UM EVENTO É DE STATUS **OU** DE COMPRA **OU** DE VENDEDORA, nunca de dois
+  /// eixos e nunca de nenhum.
   ///
-  /// Os quatro campos são anuláveis porque o diário passou a registrar duas
-  /// coisas diferentes na MESMA linha do tempo (é essa linha que a Gestão lê
-  /// para entender uma candidatura), mas o par preenchido diz qual eixo mudou.
-  /// A invariante não fica só no código: o CHECK
-  /// `evento_e_status_ou_compra` na migração
-  /// 20261030_wholesale_purchase_state a guarda no banco, porque diário de
-  /// auditoria com linha malformada é pior que não ter diário — ninguém
-  /// desconfia dele.
+  /// Os campos são anuláveis porque o diário registra coisas diferentes na
+  /// MESMA linha do tempo (é essa linha que a Gestão lê para entender uma
+  /// candidatura), mas o par preenchido diz qual eixo mudou. A invariante não
+  /// fica só no código: o CHECK `evento_e_status_ou_compra` a guarda no banco,
+  /// com TRÊS braços — um por eixo, cada um declarando nulas as colunas dos
+  /// outros dois (migrações 20261030_wholesale_purchase_state e
+  /// 20261208100000_diario_eixo_vendedora). Diário de auditoria com linha
+  /// malformada é pior que não ter diário — ninguém desconfia dele.
   fromStatus    WholesaleLeadStatus?
   toStatus      WholesaleLeadStatus?
   fromPurchase  WholesalePurchaseState?
   toPurchase    WholesalePurchaseState?
   rejectionCode String?
   note          String?
+
+  /// A DONA DE ANTES E A DONA DE DEPOIS, sem `@relation` para `User` de
+  /// propósito.
+  ///
+  /// Uma FK faria a exclusão de uma vendedora arrastar ou travar o diário
+  /// (`deleteUser` existe e é usado), e o diário tem de sobreviver a quem saiu
+  /// da equipe — mesma razão por que `actorId` é anulável. `fromSeller` nulo é
+  /// legítimo: é a candidatura que não tinha dona e ganhou a primeira.
+  fromSeller String?
+  toSeller   String?
 
   /// NULO = o SISTEMA mudou o estado, não uma pessoa.
   ///
