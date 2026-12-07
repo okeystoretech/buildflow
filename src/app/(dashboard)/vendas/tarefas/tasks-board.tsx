@@ -45,6 +45,8 @@ export interface TaskCard {
   ownerName: string | null; // preenchido só para a Gestão
   /** Nasceu de uma candidatura do formulário público (`DailyTask.leadId`). */
   deCandidatura: boolean;
+  /** Ver `censurado` em `tarefa-client.tsx`: trava título e observações. */
+  censurado: boolean;
 }
 
 // Colunas do quadro. Rótulo e cores vêm de `STATUS_META`, que o CALENDÁRIO
@@ -63,6 +65,8 @@ const ORDER: TaskStatus[] = ["A_FAZER", "FAZENDO", "CONCLUIDA"];
 
 interface FormState {
   id?: string;
+  /** Opcional: tarefa nova nunca nasce de candidatura, logo nunca censurada. */
+  censurado?: boolean;
   title: string;
   scheduledOn: string;
   startTime: string;
@@ -113,6 +117,13 @@ export function TasksBoard({
   function openEdit(card: TaskCard) {
     setForm({
       id: card.id,
+      // `censurado`: o mesmo travamento da ficha do calendario. O formulario e
+      // semeado com o que a TELA mostra, e o titulo e as notas de um card de
+      // candidatura vem escondidos para quem nao e da ferramenta de atacado —
+      // editaveis, um Salvar gravaria o texto neutro por cima do nome e do
+      // WhatsApp da lojista. `updateTask` recusa a escrita; isto e para o campo
+      // nao mentir que aceita.
+      censurado: card.censurado,
       title: card.title,
       scheduledOn: card.scheduledOn,
       startTime: card.startTime ?? "",
@@ -237,7 +248,7 @@ export function TasksBoard({
 
           <div className="space-y-3">
             <Field label="Título">
-              <Input placeholder="Ex: Ligar para cliente X"
+              <Input placeholder="Ex: Ligar para cliente X" disabled={!!form.censurado}
                 value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} autoFocus />
             </Field>
 
@@ -267,6 +278,7 @@ export function TasksBoard({
               <textarea
                 className="min-h-[80px] w-full rounded-lg border border-input bg-background p-3 text-sm"
                 placeholder="Detalhes da tarefa (opcional)..."
+                disabled={!!form.censurado}
                 value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
               />
             </Field>

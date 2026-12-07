@@ -50,6 +50,14 @@ export interface TarefaDaAgenda {
   /** Nasceu de uma candidatura do formulário público (`DailyTask.leadId`). */
   deCandidatura: boolean;
   /**
+   * O título e as notas deste card foram ESCONDIDOS de quem está olhando (ver
+   * `cardFoiCensurado`). Os dois campos ficam travados, porque o formulário é
+   * semeado com o que a tela mostra: editável, um Salvar gravaria o texto
+   * neutro por cima do nome e do WhatsApp da lojista. O servidor recusa a
+   * escrita de todo jeito — isto é para o campo não mentir que aceita.
+   */
+  censurado: boolean;
+  /**
    * O que a vendedora precisa para FALAR com a lojista, só nos cards de
    * candidatura. `null` na tarefa escrita à mão, que não tem lojista nenhuma.
    */
@@ -251,7 +259,7 @@ function FichaDaTarefa({ tarefa, onClose }: { tarefa: TarefaDaAgenda; onClose: (
 
         {tarefa.contato && <BlocoDaLojista contato={tarefa.contato} />}
 
-        <CamposDaTarefa form={form} setForm={setForm} />
+        <CamposDaTarefa form={form} setForm={setForm} censurado={tarefa.censurado} />
 
         {erro && <p className="text-sm text-destructive">{erro}</p>}
 
@@ -504,9 +512,12 @@ function BlocoDaLojista({ contato }: { contato: Contato }) {
 function CamposDaTarefa({
   form,
   setForm,
+  censurado = false,
 }: {
   form: FormState;
   setForm: (f: FormState) => void;
+  /** Trava título e observações; remarcar dia, hora e categoria continua livre. */
+  censurado?: boolean;
 }) {
   const definir = (campo: keyof FormState, valor: string) => setForm({ ...form, [campo]: valor });
 
@@ -518,6 +529,7 @@ function CamposDaTarefa({
           value={form.title}
           onChange={(e) => definir("title", e.target.value)}
           maxLength={200}
+          disabled={censurado}
           placeholder="O que precisa ser feito"
         />
       </label>
@@ -564,10 +576,19 @@ function CamposDaTarefa({
           onChange={(e) => definir("notes", e.target.value)}
           maxLength={1000}
           rows={3}
-          className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          disabled={censurado}
+          className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           placeholder="Opcional"
         />
       </label>
+      {/* Diz POR QUE está travado. Campo desabilitado sem motivo visível manda
+          a pessoa procurar o que ela fez de errado. */}
+      {censurado && (
+        <p className="text-xs text-muted-foreground sm:col-span-2">
+          Título e observações deste compromisso são da candidatura e só a equipe de Atacado os
+          edita. O dia, a hora e a categoria continuam seus.
+        </p>
+      )}
     </div>
   );
 }
@@ -600,6 +621,7 @@ function NovaTarefaModal({ chave, onClose }: { chave: string; onClose: () => voi
     <Modal onClose={onClose} largura="max-w-lg">
       <div className="space-y-4">
         <h2 className="text-lg font-bold">Nova tarefa</h2>
+        {/* Sem `censurado`: tarefa nova não nasce de candidatura. */}
         <CamposDaTarefa form={form} setForm={setForm} />
         {erro && <p className="text-sm text-destructive">{erro}</p>}
         <div className="flex justify-end gap-2 border-t border-border pt-4">

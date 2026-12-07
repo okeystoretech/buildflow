@@ -11,6 +11,7 @@ import {
   horaDaApresentacao,
   rotuloDeAgendamento,
   textoDoCardPara,
+  cardFoiCensurado,
 } from "../../src/lib/wholesale-presentation";
 
 let falhas = 0;
@@ -60,13 +61,28 @@ const lov = textosDaApresentacao({ ...{ contactName: "Bia", phone: "85988887777"
 check("Lov Club pelo nome de exibição, não pelo enum", lov.notas.includes("Lov Club"), true);
 check("nenhum texto vaza o enum cru", lov.notas.includes("LOV_CLUB"), false);
 
-// O sininho e o push são lidos fora de contexto: precisam dizer QUEM e QUANDO
-// sem o card ao lado.
-for (const [nome, texto] of [["notificação", t.notificacao], ["push", t.push]] as const) {
-  check(`${nome} diz quem`, texto.includes("Ana Souza"), true);
-  check(`${nome} diz o dia`, texto.includes("10/03/2027"), true);
-  check(`${nome} diz a hora`, texto.includes("14:30"), true);
-}
+// O push é lido fora de contexto — na tela de bloqueio, sem o card ao lado —,
+// então ele diz QUEM e QUANDO. Chega no instante do agendamento, para a dona
+// de então, que é da ferramenta de atacado por definição.
+check("push diz quem", t.push.includes("Ana Souza"), true);
+check("push diz o dia", t.push.includes("10/03/2027"), true);
+check("push diz a hora", t.push.includes("14:30"), true);
+
+// O SININHO NÃO DIZ QUEM, e esta é a diferença que custou caro.
+//
+// `Notification` FICA: o sino mostra as 30 últimas, e a vendedora pode sair da
+// ferramenta de atacado depois (trocada para Varejo, ou para outro setor). A
+// rota /api/notifications confere apenas a sessão — não tem como saber quais
+// mensagens são de atacado para esconder só essas. Com o nome gravado, o perfil
+// de quem a agenda acabou de proteger lia o nome da lojista no sino, um clique
+// ao lado do card onde ele tinha sido tirado.
+//
+// O dia e a hora ficam: eles dizem o que ela precisa saber para abrir a
+// agenda, e não identificam a lojista.
+check("sininho NÃO diz quem", t.notificacao.includes("Ana Souza"), false);
+check("sininho diz o dia", t.notificacao.includes("10/03/2027"), true);
+check("sininho diz a hora", t.notificacao.includes("14:30"), true);
+check("sininho diz que é de atacado, para ela saber onde olhar", t.notificacao.includes("atacado"), true);
 
 // --- a coluna "Agendou" da fila -------------------------------------------
 // O caso que importa: NULO NAO E "NAO". Candidatura importada de planilha e
@@ -175,6 +191,32 @@ check(
   textoDoCardPara({ title: "Apresentação — Ana", notes: null }, true, false),
   { title: "Apresentação de atacado", notes: null },
 );
+
+// --- quem leu censurado nao pode ESCREVER ---------------------------------
+// A censura da leitura virou um buraco de PERDA DE DADO: o formulario da ficha
+// e semeado com o que a tela mostra, entao, censurado, um clique em Salvar
+// gravava o titulo neutro e a nota vazia POR CIMA do nome e do WhatsApp da
+// lojista — para todo mundo, inclusive para a Gestao e para a proxima dona.
+// Antes da censura o mesmo clique era ida e volta inofensiva. A mesma regra
+// decide as duas coisas, de proposito: ler censurado e nao poder escrever sao
+// o mesmo fato, e duas funcoes separadas divergiriam na primeira correcao.
+check("da ferramenta: escreve", cardFoiCensurado(true, true), false);
+check("card que nao e de candidatura: escreve", cardFoiCensurado(false, false), false);
+check("fora da ferramenta, card de candidatura: NAO escreve", cardFoiCensurado(true, false), true);
+// A censura e o veto andam juntos: se um dia divergirem, e aqui que aparece.
+for (const [deCandidatura, daFerramenta] of [
+  [true, true],
+  [true, false],
+  [false, true],
+  [false, false],
+] as const) {
+  const t = textoDoCardPara({ title: "T", notes: "N" }, deCandidatura, daFerramenta);
+  check(
+    `censura e veto concordam (${deCandidatura}, ${daFerramenta})`,
+    t.notes === null && t.title !== "T",
+    cardFoiCensurado(deCandidatura, daFerramenta),
+  );
+}
 
 if (falhas > 0) {
   console.log(`\n${falhas} checagem(ns) falharam.`);

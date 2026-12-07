@@ -12,10 +12,28 @@
  * o CHECK `evento_e_status_ou_compra` no banco — e sim a tela ler a linha pelo
  * eixo ERRADO. Frase trocada num registro de auditoria é pior que registro
  * nenhum: ninguém desconfia dela.
+ *
+ * O QUE ficou de fora: `WholesaleLeadEvent.note`, que guarda a justificativa
+ * livre da analista (até 500 caracteres) e a frase do sistema na virada da
+ * compra. Então o Histórico responde "o que mudou, quando e por quem", e não
+ * "por quê". É deliberado: `note` é texto livre sobre uma empresa real, escrito
+ * para a Gestão, e a ficha é aberta também pela vendedora dona — mostrá-lo é
+ * uma decisão de privacidade por si, não um campo a mais na lista.
+ *
+ * shortcut: o "por quê" de cada mudança continua só no banco, <upgrade: quando
+ * alguém precisar dele na tela, decidir primeiro se a vendedora dona lê a
+ * justificativa que a Gestão escreveu sobre a candidatura dela>.
  */
 
-/** Os rótulos dos dois enums, como a tela já os escreve nos chips. */
-const STATUS: Record<string, string> = {
+/**
+ * Os rótulos dos dois enums, como a tela já os escreve nos chips.
+ *
+ * EXPORTADOS para `scripts/checks/wholesale-diario.ts` conferi-los contra os
+ * enums do Prisma. Sem esse tripwire, um valor novo cairia no `??` abaixo e
+ * imprimiria a constante crua numa trilha de auditoria, sem nenhum vermelho:
+ * degradar calado é certo em produção e errado no portão.
+ */
+export const STATUS: Record<string, string> = {
   EM_ANALISE: "Em análise",
   APROVADO: "Aprovado",
   REPROVADO: "Reprovado",
@@ -25,7 +43,7 @@ const STATUS: Record<string, string> = {
   COMPROU: "Comprou",
 };
 
-const COMPRA: Record<string, string> = {
+export const COMPRA: Record<string, string> = {
   CADENCIA: "Cadência",
   COMPROU: "Comprou",
   NAO_COMPROU: "Não comprou",
@@ -67,6 +85,12 @@ export function fraseDoEvento(
   if (e.fromStatus && e.toStatus) {
     const de = STATUS[e.fromStatus] ?? e.fromStatus;
     const para = STATUS[e.toStatus] ?? e.toStatus;
+    // O MOTIVO FICA NA FRASE, mesmo que `resolveDecision` já o tenha apagado
+    // da candidatura. Não é o apagamento sendo desfeito: ele existe para o
+    // estado ATUAL não carregar um motivo que deixou de valer, e aqui a linha
+    // é datada e diz o que de fato aconteceu naquele dia. Trilha de auditoria
+    // que esconde o motivo de uma reprovação real responde "foi reprovada" e
+    // não "por quê", que é a metade que interessa.
     const motivo = e.rejectionCode ? ` (motivo ${e.rejectionCode})` : "";
     return `Status: ${de} → ${para}${motivo}`;
   }

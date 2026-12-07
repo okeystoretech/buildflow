@@ -493,6 +493,12 @@ export async function setLeadSeller(input: {
       // Com a condição no `where` o `updateMany` não casa, nada muda, e a
       // contagem zero cai no `throw` abaixo, que a Gestão lê como "tente de
       // novo" — e na segunda vez ela vê a dona atual.
+      //
+      // Contagem zero também cobre a candidatura APAGADA nessa mesma janela
+      // (outra aba, `deleteLead`). A frase fica imprecisa e o desfecho certo:
+      // nada é gravado, e reabrir a ficha mostra que ela não existe mais.
+      // Distinguir os dois casos custaria outra consulta para trocar uma
+      // mensagem que termina no mesmo lugar.
       const trocados = await tx.wholesaleLead.updateMany({
         where: { id: lead.id, sellerId: lead.sellerId },
         data: { sellerId: destino.id, rodizioIndice: null },
@@ -526,6 +532,10 @@ export async function setLeadSeller(input: {
     if (err instanceof Error && err.message === DONA_MUDOU) {
       return actionError("A vendedora desta candidatura mudou. Abra a ficha de novo.");
     }
+    // Esta também é a saída de P2028 (timeout da transação interativa, 5s de
+    // padrão do Prisma) e P2034 (conflito de escrita) — classes que a forma em
+    // array não tinha, e o preço de poder conferir `trocados.count` no meio.
+    // "Tente de novo" é honesto para as três.
     return actionError("Não foi possível trocar a vendedora. Tente de novo.");
   }
 

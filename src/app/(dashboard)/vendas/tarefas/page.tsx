@@ -32,6 +32,7 @@ import {
   linkDoWhatsApp,
   mensagemDoWhatsApp,
   textoDoCardPara,
+  cardFoiCensurado,
 } from "@/lib/wholesale-presentation";
 import { TasksBoard, type TaskCard } from "./tasks-board";
 
@@ -231,6 +232,7 @@ export default async function TarefasPage(props: {
       status: t.status,
       ownerName: isGestao ? t.user.name : null,
       deCandidatura: t.leadId !== null,
+      censurado: cardFoiCensurado(t.leadId !== null, ator !== null),
       contato: contatoDoCard(t, videoDe, session.userId, ator),
     };
   });
@@ -367,6 +369,7 @@ export default async function TarefasPage(props: {
               status: t.status as TaskCard["status"],
               ownerName: t.ownerName,
               deCandidatura: t.deCandidatura,
+              censurado: t.censurado,
             }),
           )}
           canManage

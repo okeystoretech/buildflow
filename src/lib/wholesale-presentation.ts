@@ -132,28 +132,26 @@ export function textosDaApresentacao(args: {
     notas:
       `Disponibilidade informada pela lojista na candidatura ${marca}.\n` +
       `WhatsApp: ${formatPhone(args.phone)}`,
-    notificacao: `${nome} tem disponibilidade para apresentação em ${dia} às ${hora}.`,
+    // O SININHO NÃO DIZ O NOME DA LOJISTA, de propósito, e o push diz.
+    //
+    // A diferença é o TEMPO DE VIDA. O push sai no instante do agendamento,
+    // para a dona de então, que é da ferramenta de atacado por definição.
+    // `Notification` fica: o sino mostra as 30 últimas, e a vendedora pode sair
+    // da ferramenta depois — trocada para Varejo, ou para outro setor. A rota
+    // `/api/notifications` confere só a sessão e não tem como saber quais
+    // mensagens são de atacado para esconder apenas essas, então o nome
+    // gravado aqui sobrevive à guarda do card e reabre o vazamento ao lado
+    // dele. Dia e hora bastam para ela abrir a agenda e ver o resto.
+    //
+    // shortcut: as linhas de `Notification` JÁ gravadas continuam com o nome,
+    // até saírem das 30 últimas de cada vendedora, <upgrade: se alguém sair da
+    // ferramenta de atacado com apresentações recentes, apagar as notificações
+    // de apresentação dela em `updateUser`>.
+    notificacao: `Nova apresentação de atacado em ${dia} às ${hora}.`,
     push: `${nome} — ${dia} às ${hora}`,
   };
 }
 
-/**
- * O LINK QUE ABRE A CONVERSA COM A LOJISTA, com a mensagem já escrita.
- *
- * `wa.me` é o único caminho: não existe API aberta para mandar mensagem pelo
- * WhatsApp de alguém, e nem se quer — quem fala com a lojista é a vendedora.
- * O link abre o aplicativo no número dela com o texto pronto no campo; ela
- * revisa, anexa o vídeo e envia. O anexo é à mão porque `wa.me` só leva texto.
- *
- * O "55" É ACRESCENTADO AQUI, e esta é a parte que erra em silêncio: o banco
- * guarda o telefone sem código de país (`normalizePhone` tira o 55 de propósito,
- * ver o comentário lá), e `wa.me/8599605484` sem o 55 abre conversa com um
- * número de outro país ou não abre nenhuma. Não há erro na tela: a vendedora
- * só descobre quando a mensagem não chega.
- *
- * Telefone ilegível devolve `null`, e a ficha esconde o botão: link quebrado
- * que abre o WhatsApp em branco faz a vendedora achar que mandou.
- */
 /**
  * O QUE O CARD CONTA, E PARA QUEM.
  *
@@ -173,17 +171,53 @@ export function textosDaApresentacao(args: {
  * Pura e com checagem de propósito: a regra anterior vivia solta dentro do
  * `map` da página, que é Server Component e nenhuma checagem alcança.
  */
-export function textoDoCardPara<T extends { title: string; notes: string | null }>(
-  card: T,
+export function cardFoiCensurado(
+  deCandidatura: boolean,
+  daFerramentaDeAtacado: boolean,
+): boolean {
+  return deCandidatura && !daFerramentaDeAtacado;
+}
+
+/**
+ * LER CENSURADO E NAO PODER ESCREVER SAO O MESMO FATO, e por isso é a mesma
+ * função que decide os dois: `textoDoCardPara` aqui e `updateTask` no
+ * servidor. Duas funções separadas divergiriam na primeira correção, e a
+ * divergência tem nome — é o buraco abaixo.
+ *
+ * O buraco: o formulário da ficha é semeado com o que a TELA mostra. Censurado,
+ * um clique em Salvar gravava o título neutro e a nota vazia POR CIMA do nome e
+ * do WhatsApp da lojista — para todo mundo, inclusive para a Gestão e para a
+ * próxima dona. Antes da censura o mesmo clique era ida e volta inofensiva: a
+ * censura da leitura transformou um no-op em apagamento irreversível.
+ */
+export function textoDoCardPara(
+  card: { title: string; notes: string | null },
   deCandidatura: boolean,
   daFerramentaDeAtacado: boolean,
 ): { title: string; notes: string | null } {
-  if (!deCandidatura || daFerramentaDeAtacado) {
+  if (!cardFoiCensurado(deCandidatura, daFerramentaDeAtacado)) {
     return { title: card.title, notes: card.notes };
   }
   return { title: "Apresentação de atacado", notes: null };
 }
 
+/**
+ * O LINK QUE ABRE A CONVERSA COM A LOJISTA, com a mensagem já escrita.
+ *
+ * `wa.me` é o único caminho: não existe API aberta para mandar mensagem pelo
+ * WhatsApp de alguém, e nem se quer — quem fala com a lojista é a vendedora.
+ * O link abre o aplicativo no número dela com o texto pronto no campo; ela
+ * revisa, anexa o vídeo e envia. O anexo é à mão porque `wa.me` só leva texto.
+ *
+ * O "55" É ACRESCENTADO AQUI, e esta é a parte que erra em silêncio: o banco
+ * guarda o telefone sem código de país (`normalizePhone` tira o 55 de propósito,
+ * ver o comentário lá), e `wa.me/8599605484` sem o 55 abre conversa com um
+ * número de outro país ou não abre nenhuma. Não há erro na tela: a vendedora
+ * só descobre quando a mensagem não chega.
+ *
+ * Telefone ilegível devolve `null`, e a ficha esconde o botão: link quebrado
+ * que abre o WhatsApp em branco faz a vendedora achar que mandou.
+ */
 export function linkDoWhatsApp(telefone: string, mensagem: string): string | null {
   const digitos = normalizePhone(telefone);
   if (!isValidPhone(digitos)) return null;

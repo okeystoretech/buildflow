@@ -7,7 +7,8 @@
 // a forma no banco não impede a tela de ler a linha pelo eixo errado. Frase
 // trocada num registro de auditoria é pior que registro nenhum: ninguém
 // desconfia dela.
-import { fraseDoEvento } from "../../src/lib/wholesale-diario";
+import { WholesaleLeadStatus, WholesalePurchaseState } from "@prisma/client";
+import { fraseDoEvento, STATUS, COMPRA } from "../../src/lib/wholesale-diario";
 
 let falhas = 0;
 function check(nome: string, obtido: unknown, esperado: unknown) {
@@ -95,6 +96,36 @@ check(
   "dois eixos: ganha o primeiro, na ordem do CHECK",
   fraseDoEvento({ ...VAZIO, fromStatus: "EM_ANALISE", toStatus: "APROVADO", toSeller: "u2" }, nomes),
   "Status: Em análise → Aprovado",
+);
+
+// --- os rotulos contra os ENUMS, que e o tripwire ------------------------
+// Sem isto, um sexto valor de status imprimiria a CONSTANTE CRUA
+// ("AGUARDANDO_DOCUMENTO") numa trilha de auditoria, e nenhuma checagem
+// ficaria vermelha — o `?? e.fromStatus` do modulo degrada em silencio de
+// proposito, para nao apagar a linha. Degradar calado e certo em producao e
+// errado no portao: e aqui que o valor novo tem de doer. Mesmo movimento que
+// `STATUS_VIVOS` ja faz para as listas de opcao.
+check(
+  "todo status do enum tem rotulo",
+  Object.values(WholesaleLeadStatus).filter((v) => !STATUS[v]),
+  [],
+);
+check(
+  "todo estado de compra do enum tem rotulo",
+  Object.values(WholesalePurchaseState).filter((v) => !COMPRA[v]),
+  [],
+);
+// E nenhum rotulo a mais: chave que nao existe no enum e rotulo que nunca sai
+// na tela, e quem le o mapa acha que o valor existe.
+check(
+  "nenhum rotulo de status sobrando",
+  Object.keys(STATUS).filter((k) => !(k in WholesaleLeadStatus)),
+  [],
+);
+check(
+  "nenhum rotulo de compra sobrando",
+  Object.keys(COMPRA).filter((k) => !(k in WholesalePurchaseState)),
+  [],
 );
 
 if (falhas > 0) {

@@ -6,6 +6,8 @@ import { requireRoleAction } from "@/lib/auth";
 import { actionOk, actionError, type ActionResult } from "@/types/action";
 import { createTaskSchema, updateTaskSchema, moveTaskSchema } from "@/lib/validations/task";
 import { chaveDoDia, instanteDoDia } from "@/lib/agenda";
+import { cardFoiCensurado } from "@/lib/wholesale-presentation";
+import { atorDeUsuario } from "@/lib/wholesale-actor";
 
 const TASKS_PATH = "/vendas/tarefas";
 
@@ -92,17 +94,35 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     const scheduledOn = diaValido(d.scheduledOn);
     if (!scheduledOn) return actionError(DIA_INVALIDO);
 
+    // QUEM LEU O CARD CENSURADO NÃO ESCREVE TÍTULO NEM NOTAS.
+    //
+    // O card de uma candidatura leva o nome da lojista no título e o WhatsApp
+    // dela nas notas, e a agenda os esconde de quem não é da ferramenta de
+    // atacado. Mas o formulário da ficha é semeado com o que a TELA mostra:
+    // sem esta guarda, um clique em Salvar gravava o título neutro e a nota
+    // vazia POR CIMA do nome e do telefone — para todo mundo, inclusive para a
+    // Gestão e para a próxima dona, e sem volta.
+    //
+    // O perfil que chega aqui é VENDAS com `salesModel` fora de ATACADO: o
+    // FINANCEIRO já para em `requireRoleAction`. Remarcar o dia, a hora e a
+    // categoria continua permitido — o compromisso é dela; o que ela não pode
+    // é reescrever o que não lhe foi mostrado.
+    const censurado = cardFoiCensurado(
+      owned.leadId !== null,
+      (await atorDeUsuario(session.userId)) !== null,
+    );
+
     await prisma.dailyTask.update({
       where: { id: d.id },
       data: {
-        title: d.title,
+        title: censurado ? undefined : d.title,
         // REMARCAR é editar o dia: é por aqui que a tarefa muda de célula.
         // Não há arrastar no calendário (ver a nota em `agenda-client.tsx`).
         scheduledOn,
         startTime: d.startTime,
         endTime: d.endTime,
         category: d.category,
-        notes: d.notes,
+        notes: censurado ? undefined : d.notes,
       },
     });
     revalidatePath(TASKS_PATH);

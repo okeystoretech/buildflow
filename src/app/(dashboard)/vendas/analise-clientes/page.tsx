@@ -276,6 +276,13 @@ export default async function AnaliseClientesPage(
 
   // O DIÁRIO DAS CANDIDATURAS DESTA PÁGINA — uma consulta para todas, não uma
   // por ficha: o modal é montado só quando abre, mas os dados dele vêm daqui.
+  //
+  // Carregado para as SEIS linhas da página, e não só para a ficha aberta, o
+  // que é o oposto do que o aviso de cadastro repetido faz 80 linhas acima.
+  // A diferença é a conta: lá eram até 200 registros para desenhar 20 linhas;
+  // aqui são `PAGE_SIZE` = 6 candidaturas com uns poucos eventos cada, servidas
+  // pelo índice `[leadId, createdAt]`. Buscar por ficha custaria uma ida ao
+  // servidor a cada abertura de modal para economizar isso.
   const eventos = ids.length
     ? await prisma.wholesaleLeadEvent.findMany({
         where: { leadId: { in: ids } },
