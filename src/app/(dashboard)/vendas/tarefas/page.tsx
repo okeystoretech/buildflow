@@ -28,8 +28,7 @@ import { cn } from "@/lib/utils";
 import { CardDaTarefa, NovaTarefa, NovaTarefaNoDia, type TarefaDaAgenda } from "./tarefa-client";
 import { formatPhone } from "@/lib/phone";
 import { WHOLESALE_CONTENT } from "@/lib/wholesale-content";
-import { WholesaleBrand } from "@prisma/client";
-import { SELECT_BRANDS } from "@/lib/select-brand";
+import { marcaDaQuery, escopoDaAgenda } from "@/lib/agenda-escopo";
 import { AgendamentosFiltros } from "./filtros-client";
 import {
   linkDoWhatsApp,
@@ -136,17 +135,6 @@ const CURTAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 type Vista = "calendario" | "quadro";
 const vistaDaQuery = (v: string | undefined): Vista => (v === "quadro" ? "quadro" : "calendario");
 
-/**
- * A marca escolhida, ou `null` para "todas".
- *
- * LISTA BRANCA e não repasse: o valor vem da query e termina dentro de um
- * `where` do Prisma. Marca desconhecida vira "todas" em vez de erro — é um
- * recorte de visualização, e link velho ou dedo torto não deve dar tela de
- * erro numa agenda.
- */
-const marcaDaQuery = (m: string | undefined): WholesaleBrand | null =>
-  SELECT_BRANDS.includes(m as WholesaleBrand) ? (m as WholesaleBrand) : null;
-
 const PERIODOS: { chave: Periodo; rotulo: string }[] = [
   { chave: "mes", rotulo: "Mês" },
   { chave: "semana", rotulo: "Semana" },
@@ -177,22 +165,18 @@ export default async function TarefasPage(props: {
   const { de, ate } = recorteDaVisao(periodo, ancora);
 
   const marca = marcaDaQuery(searchParams.marca);
-  // VENDEDORA SÓ PARA A GESTÃO, e conferido AQUI e não só escondendo o seletor:
-  // sem esta linha, uma vendedora mandando `?vendedora=<id da colega>` na mão
-  // trocaria o próprio escopo pelo dela. A tela esconder é conveniência.
+  // A query diz o que a pessoa PEDIU; `escopoDaAgenda` decide o que ela PODE.
+  // Para a vendedora o pedido é ignorado — ver a regra lá, com a checagem.
   const vendedora = isGestao ? (searchParams.vendedora ?? "") : "";
 
-  // O ESCOPO É O MESMO DE ANTES: a vendedora vê as dela, a Gestão vê todas.
-  // Ele vem primeiro no `where`, e o recorte de dias só o estreita.
-  //
-  // A MARCA entra como filtro na RELAÇÃO: `lead: { brand }` só casa linha que
-  // TEM candidatura, então escolher uma marca esconde a tarefa escrita à mão —
-  // que é o combinado (ver `filtros-client.tsx`), e sai de graça da semântica
-  // do Prisma para relação anulável, sem um segundo `OR`.
-  const escopo = {
-    ...(isGestao ? (vendedora ? { userId: vendedora } : {}) : { userId: session.userId }),
-    ...(marca ? { lead: { brand: marca } } : {}),
-  };
+  // O ESCOPO vem primeiro no `where`, e o recorte de dias só o estreita.
+  // Quem manda nele é `src/lib/agenda-escopo.ts`, preso por checagem.
+  const escopo = escopoDaAgenda({
+    isGestao,
+    userId: session.userId,
+    vendedoraDaQuery: searchParams.vendedora ?? "",
+    marca,
+  });
 
   // O CALENDÁRIO PEDE SÓ O QUE A VISÃO MOSTRA (no máximo 42 dias). O quadro
   // segue pedindo tudo, como sempre pediu — mudar o recorte dele seria mexer
