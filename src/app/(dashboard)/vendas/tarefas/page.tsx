@@ -28,6 +28,9 @@ import { cn } from "@/lib/utils";
 import { CardDaTarefa, NovaTarefa, NovaTarefaNoDia, type TarefaDaAgenda } from "./tarefa-client";
 import { formatPhone } from "@/lib/phone";
 import { WHOLESALE_CONTENT } from "@/lib/wholesale-content";
+import { WholesaleBrand } from "@prisma/client";
+import { SELECT_BRANDS } from "@/lib/select-brand";
+import { AgendamentosFiltros } from "./filtros-client";
 import {
   linkDoWhatsApp,
   mensagemDoWhatsApp,
@@ -133,6 +136,17 @@ const CURTAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 type Vista = "calendario" | "quadro";
 const vistaDaQuery = (v: string | undefined): Vista => (v === "quadro" ? "quadro" : "calendario");
 
+/**
+ * A marca escolhida, ou `null` para "todas".
+ *
+ * LISTA BRANCA e não repasse: o valor vem da query e termina dentro de um
+ * `where` do Prisma. Marca desconhecida vira "todas" em vez de erro — é um
+ * recorte de visualização, e link velho ou dedo torto não deve dar tela de
+ * erro numa agenda.
+ */
+const marcaDaQuery = (m: string | undefined): WholesaleBrand | null =>
+  SELECT_BRANDS.includes(m as WholesaleBrand) ? (m as WholesaleBrand) : null;
+
 const PERIODOS: { chave: Periodo; rotulo: string }[] = [
   { chave: "mes", rotulo: "Mês" },
   { chave: "semana", rotulo: "Semana" },
@@ -143,7 +157,7 @@ const PERIODOS: { chave: Periodo; rotulo: string }[] = [
 const ALTURA_MES = "min-h-[7rem]";
 
 export default async function TarefasPage(props: {
-  searchParams: Promise<{ periodo?: string; data?: string; vista?: string }>;
+  searchParams: Promise<{ periodo?: string; data?: string; vista?: string; marca?: string; vendedora?: string }>;
 }) {
   const session = await requireRole(["VENDAS", "GESTAO", "FINANCEIRO"]);
   const searchParams = await props.searchParams;
@@ -162,9 +176,23 @@ export default async function TarefasPage(props: {
   const dias = diasDaVisao(periodo, ancora);
   const { de, ate } = recorteDaVisao(periodo, ancora);
 
+  const marca = marcaDaQuery(searchParams.marca);
+  // VENDEDORA SÓ PARA A GESTÃO, e conferido AQUI e não só escondendo o seletor:
+  // sem esta linha, uma vendedora mandando `?vendedora=<id da colega>` na mão
+  // trocaria o próprio escopo pelo dela. A tela esconder é conveniência.
+  const vendedora = isGestao ? (searchParams.vendedora ?? "") : "";
+
   // O ESCOPO É O MESMO DE ANTES: a vendedora vê as dela, a Gestão vê todas.
   // Ele vem primeiro no `where`, e o recorte de dias só o estreita.
-  const escopo = isGestao ? {} : { userId: session.userId };
+  //
+  // A MARCA entra como filtro na RELAÇÃO: `lead: { brand }` só casa linha que
+  // TEM candidatura, então escolher uma marca esconde a tarefa escrita à mão —
+  // que é o combinado (ver `filtros-client.tsx`), e sai de graça da semântica
+  // do Prisma para relação anulável, sem um segundo `OR`.
+  const escopo = {
+    ...(isGestao ? (vendedora ? { userId: vendedora } : {}) : { userId: session.userId }),
+    ...(marca ? { lead: { brand: marca } } : {}),
+  };
 
   // O CALENDÁRIO PEDE SÓ O QUE A VISÃO MOSTRA (no máximo 42 dias). O quadro
   // segue pedindo tudo, como sempre pediu — mudar o recorte dele seria mexer
@@ -237,6 +265,18 @@ export default async function TarefasPage(props: {
     };
   });
 
+  // A LISTA DO SELETOR é quem pode SER dona de uma tarefa — `createTask` exige
+  // VENDAS ou GESTAO, e o Plano de Ação do Acompanhamento cria tarefa para o
+  // próprio gestor. As INATIVAS entram: tarefa antiga continua apontando para
+  // quem saiu da equipe, e sem o nome na lista ela ficaria inalcançável.
+  const vendedoras = isGestao
+    ? await prisma.user.findMany({
+        where: { role: { in: ["VENDAS", "GESTAO"] } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      })
+    : [];
+
   const porDia = indexarPorChave(tarefas);
   const andamento = andamentoDoDia(tarefas.map((t) => t.status));
 
@@ -245,6 +285,12 @@ export default async function TarefasPage(props: {
     q.set("periodo", troca.p ?? periodo);
     q.set("data", troca.d ?? ancora);
     q.set("vista", troca.v ?? vista);
+    // OS FILTROS VIAJAM JUNTO. Esta URL é montada do zero, então sem estas
+    // duas linhas a seta de mês e a troca de vista apagariam o recorte que a
+    // pessoa acabou de escolher — e o seletor ainda mostraria a marca, porque
+    // ele lê a URL. O caminho de ida (`useFilterQuery`) já preserva estes.
+    if (marca) q.set("marca", marca);
+    if (vendedora) q.set("vendedora", vendedora);
     return `/vendas/tarefas?${q.toString()}`;
   };
 
@@ -279,6 +325,11 @@ export default async function TarefasPage(props: {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <AgendamentosFiltros
+            defaultMarca={marca ?? ""}
+            defaultVendedora={vendedora}
+            vendedoras={vendedoras}
+          />
           {/* VISTA e PERÍODO com a mesma moldura: são controles irmãos, e dar
               molduras diferentes obriga a reaprender cada um. */}
           <div className="flex items-center gap-1 rounded-lg border border-border p-1">

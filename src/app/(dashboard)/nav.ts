@@ -171,7 +171,7 @@ export const NAV: NavModule[] = [
       // `roles` vazio: quem abre esta tela nao e um papel, e a regra de
       // atacado (`podeAnalisar`). Sem a flag, ninguem ve.
       { href: "/vendas/analise-clientes", label: "Qualificação de Clientes", descricao: "Candidaturas de atacado e a decisão de cada uma.", roles: [], flag: "podeAnalisar" },
-      { href: "/vendas/tarefas", label: "Agenda de Tarefas", descricao: "O calendário do Comercial: registre, execute e acompanhe.", roles: ["GESTAO", "VENDAS", "FINANCEIRO"] },
+      { href: "/vendas/tarefas", label: "Agendamentos", descricao: "O calendário do Comercial: registre, execute e acompanhe.", roles: ["GESTAO", "VENDAS", "FINANCEIRO"] },
       { href: "/vendas/historico", label: "Vendas Realizadas", descricao: "Pedidos já encerrados, com filtro por período e busca.", roles: ["GESTAO", "VENDAS", "FINANCEIRO"] },
       { href: "/vendas/relatorio-campanha", label: "Resultados de Campanhas", descricao: "Desempenho de cada campanha e o que cada vendedora fez nela.", roles: ["GESTAO", "VENDAS", "FINANCEIRO"] },
       // "Meus Selects" e a versao da vendedora (roadmap e compras, sem

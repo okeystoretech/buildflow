@@ -198,7 +198,7 @@ const resumo: ResumoDoAtacado = {
     { chave: "2026-10", rotulo: "out/26", total: 0 },
     { chave: "2026-11", rotulo: "nov/26", total: 28 },
   ],
-  recentes: [],
+  apresentacoes: [],
   porMotivo: [
     { code: "12", rotulo: "12 — Loja sem vitrine", total: 5 },
     { code: null, rotulo: "Sem código", total: 2 },

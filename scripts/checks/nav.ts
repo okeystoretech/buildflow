@@ -105,7 +105,10 @@ for (const m of NAV) {
 const rotulos = (base: string) => NAV.find((m) => m.base === base)!.tools.map((t) => t.label);
 check("ordem do Comercial", rotulos("/vendas"), [
   "Cadastro de Clientes", "Gestão de Excursões", "Lançar Pedidos", "Qualificação de Clientes",
-  "Agenda de Tarefas", "Vendas Realizadas", "Resultados de Campanhas", "Meus Selects",
+  // Renomeado de "Agenda de Tarefas" a pedido do dono em 08/12/2026: a tela
+  // deixou de ser so a lista de tarefas e passou a ser onde as apresentacoes
+  // de atacado sao vistas e filtradas.
+  "Agendamentos", "Vendas Realizadas", "Resultados de Campanhas", "Meus Selects",
   // A Vitrine ficou SOZINHA no fim: o Cronograma, que entrou ao lado dela em
   // 06/11/2026, mudou para o modulo Marketing em 25/11/2026.
   "Vitrine",

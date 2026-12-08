@@ -7,6 +7,7 @@ import {
 } from "@/lib/wholesale-permissions";
 import { filtroDePeriodo, marcaValida } from "@/lib/wholesale-queries";
 import { findRejectionCode } from "@/lib/wholesale-rejection-codes";
+import { dataDaApresentacao, horaDaApresentacao } from "@/lib/wholesale-presentation";
 
 /**
  * DASHBOARD DA ANÁLISE DE CLIENTES — só leitura, nada escreve.
@@ -67,14 +68,29 @@ export interface EntradaNoMes {
   total: number;
 }
 
-export interface CandidaturaRecente {
+/**
+ * Uma lojista que pediu apresentação, e quando ela ficou marcada.
+ *
+ * Substituiu `CandidaturaRecente` em 08/12/2026. Aquela existia só para o KPI
+ * "Última candidatura", que saiu da tela a pedido do dono — e uma consulta que
+ * ninguém mais lê é uma ida ao banco a cada carregamento, por nada.
+ *
+ * Dia e hora vêm FORMATADOS do servidor, no fuso do negócio: `toLocaleString`
+ * no navegador usaria o fuso de quem olha, e a divergência apareceria como
+ * erro de hidratação — além de mandar a vendedora para a hora errada.
+ */
+export interface ApresentacaoAgendada {
   id: string;
   contactName: string;
   city: string;
   state: string;
-  status: WholesaleLeadStatus;
   sellerName: string | null;
-  createdAtLabel: string;
+  /** "10/03/2027". */
+  diaLabel: string;
+  /** "14:30". */
+  horaLabel: string;
+  /** `true` só quando a lojista confirmou; nula ainda não é "não". */
+  confirmada: boolean;
 }
 
 export interface ContagemPorMotivo {
@@ -241,7 +257,13 @@ export interface ResumoDoAtacado {
   porStatus: ContagemPorStatus[];
   porVendedora: ContagemPorVendedora[];
   entradasPorMes: EntradaNoMes[];
-  recentes: CandidaturaRecente[];
+  /**
+   * As apresentações marcadas desta fatia, da mais recente para a mais antiga.
+   *
+   * Lista, e não contagem: `agendaram` já diz quantas são. Esta responde QUEM,
+   * que era a pergunta que a vendedora tinha de ir caçar na fila uma a uma.
+   */
+  apresentacoes: ApresentacaoAgendada[];
   /** As reprovações desta fatia, por motivo, da mais frequente para a menos. */
   porMotivo: ContagemPorMotivo[];
   /**
@@ -326,7 +348,7 @@ const VAZIO: ResumoDoAtacado = {
   porStatus: [],
   porVendedora: [],
   entradasPorMes: [],
-  recentes: [],
+  apresentacoes: [],
   porMotivo: [],
   porUf: [],
   porCidade: [],
@@ -343,9 +365,6 @@ const VAZIO: ResumoDoAtacado = {
   agendaram: 0,
   confirmadas: 0,
 };
-
-const dataCurta = (d: Date) =>
-  d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 /**
  * O `where` do escopo — a única coisa que impede uma vendedora de ver o painel
@@ -977,7 +996,7 @@ export async function resumoDoAtacado(
     statusRaw,
     vendedoraRaw,
     naJanela,
-    recentesRaw,
+    apresentacoesAgendadasRaw,
     motivoRaw,
     comprou,
     apresentacoesRaw,
@@ -1009,20 +1028,28 @@ export async function resumoDoAtacado(
       where: { ...where, createdAt: { gte: inicioJanela } },
       select: { createdAt: true },
     }),
-    // UMA, nao dez: desde que o painel de "ultimas candidaturas" virou
-    // "reprovacoes por motivo", so o KPI da ultima candidatura le isto — e ele
-    // usa `recentes[0]`. A lista inteira vive na tela ao lado.
+    // QUEM pediu apresentação, e para quando. Herda o MESMO `where`, então a
+    // vendedora vê as dela e a Gestão vê as da equipe, já recortadas por
+    // período e marca como todo número desta tela.
+    //
+    // TETO DE 12, que é o que o cartão mostra sem virar uma tela de rolagem
+    // dentro de outra. Quantas existem no total já está em `agendaram`, no KPI
+    // "Confirmadas" ao lado — então cortar aqui não esconde a grandeza, só a
+    // enumeração.
+    //
+    // Ocupa o lugar da antiga consulta de `recentes`, que alimentava só o KPI
+    // "Última candidatura" (retirado a pedido do dono em 08/12/2026).
     prisma.wholesaleLead.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 1,
+      where: { ...where, presentationAt: { not: null } },
+      orderBy: { presentationAt: "desc" },
+      take: 12,
       select: {
         id: true,
         contactName: true,
         city: true,
         state: true,
-        status: true,
-        createdAt: true,
+        presentationAt: true,
+        presentationConfirmed: true,
         seller: { select: { name: true } },
       },
     }),
@@ -1190,16 +1217,19 @@ export async function resumoDoAtacado(
     porStatus,
     porVendedora,
     entradasPorMes,
-    recentes: recentesRaw.map((r) => ({
-      id: r.id,
-      contactName: r.contactName,
-      city: r.city,
-      state: r.state,
-      status: r.status,
-      sellerName: r.seller?.name ?? null,
-      // Formatada no SERVIDOR: `toLocaleString` no navegador usaria outro fuso
-      // e a divergência apareceria como erro de hidratação.
-      createdAtLabel: dataCurta(r.createdAt),
+    // Dia e hora pelos MESMOS formatadores que escrevem o card da agenda e o
+    // texto da apresentação: a mesma hora não pode aparecer diferente em duas
+    // telas, e esses dois já carregam o fuso do negócio.
+    apresentacoes: apresentacoesAgendadasRaw.map((a) => ({
+      id: a.id,
+      contactName: a.contactName,
+      city: a.city,
+      state: a.state,
+      sellerName: a.seller?.name ?? null,
+      diaLabel: dataDaApresentacao(a.presentationAt!),
+      horaLabel: horaDaApresentacao(a.presentationAt!),
+      // Nula NÃO é "não": é "ninguém perguntou ainda". Só `true` vira marca.
+      confirmada: a.presentationConfirmed === true,
     })),
     porMotivo: agrupaPorMotivo(motivoRaw),
     porUf: agrupaPorUf(ufRaw),

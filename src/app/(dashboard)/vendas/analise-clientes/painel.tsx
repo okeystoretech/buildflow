@@ -2,6 +2,8 @@ import {
   AlertTriangle,
   CalendarCheck,
   CheckCircle2,
+  CalendarClock,
+  ChevronDown,
   Clock,
   Inbox,
   Percent,
@@ -341,6 +343,26 @@ export function AnaliseClientesPainel({
         · {rotuloPeriodo}
       </p>
 
+      {/* RECOLHER OS INDICADORES (08/12/2026, a pedido do dono).
+          `<details>` NATIVO, e não estado de cliente: é um toggle que já vem
+          com acessibilidade, teclado e o botão do navegador, e esta tela é um
+          Server Component — um `useState` aqui obrigaria a transformar o painel
+          inteiro em componente de cliente para ganhar uma seta.
+          `open` por padrão: quem nunca mexeu continua vendo o que via.
+
+          O QUE RECOLHE são os NÚMEROS. A lista de apresentações marcadas fica
+          de fora, logo abaixo: ela é o que a vendedora usa para trabalhar, e
+          recolher os indicadores existe justamente para chegar nela mais rápido.
+
+          shortcut: a escolha não é lembrada entre visitas, então cada
+          carregamento abre expandido. Guardar em `localStorage` quando alguém
+          reclamar de refazer o gesto. */}
+      <details open className="group space-y-4">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
+          Indicadores
+        </summary>
+
       {/* Linha 1 — o funil: recebidas, em análise, aprovado, COMPROU,
           reprovado. "Comprou" entra à DIREITA de "Aprovado" (30/10/2026, a
           pedido do dono) porque é a etapa seguinte dele.
@@ -405,7 +427,15 @@ export function AnaliseClientesPainel({
       {/* Linha 2 — destaques. As DUAS taxas vêm juntas e na ordem em que se
           lê o funil: converter é mais difícil que aprovar, e lado a lado a
           distância entre os dois números é a informação. */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {/* SEIS COLUNAS SÓ PARA A GESTÃO: para a vendedora sobraram dois cartões
+          nesta faixa, e seis colunas os deixariam espremidos à esquerda com
+          quatro vãos vazios à direita. */}
+      <div
+        className={cn(
+          "grid gap-3 sm:grid-cols-2",
+          ehGestao && "lg:grid-cols-3 xl:grid-cols-6",
+        )}
+      >
         <Kpi
           icon={<ShoppingBag className="h-5 w-5" />}
           chip="bg-emerald-800/15 text-emerald-800 dark:text-emerald-200"
@@ -417,6 +447,14 @@ export function AnaliseClientesPainel({
           // de onde o número novo sai.
           hint={`${r.comprou} compraram ÷ ${r.total} recebidas`}
         />
+        {/* OS QUATRO DO MEIO SÓ PARA A GESTÃO (08/12/2026, a pedido do dono).
+            Taxa de aprovação e motivo que mais reprova são números da LOJA
+            INTEIRA; média mensal e quem mais recebeu são de distribuição. Para
+            a vendedora a faixa passou a ser o que ela faz: a conversão dela e
+            as apresentações dela. O que saiu daqui não sumiu do sistema —
+            continua na tela da Gestão, com o mesmo recorte. */}
+        {ehGestao && (
+          <>
         <Kpi
           icon={<Percent className="h-5 w-5" />}
           chip="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
@@ -450,22 +488,14 @@ export function AnaliseClientesPainel({
           label="Média mensal"
           hint={`${somaJanela} em ${mesesNaJanela} ${mesesNaJanela === 1 ? "mês" : "meses"}`}
         />
-        {ehGestao ? (
-          <Kpi
-            icon={<User className="h-5 w-5" />}
-            chip="bg-secondary text-foreground"
-            valor={lider ? shortName(lider.nome) : "—"}
-            label="Quem mais recebeu"
-            hint={lider ? `${lider.total} candidatura(s)` : "sem distribuição"}
-          />
-        ) : (
-          <Kpi
-            icon={<Clock className="h-5 w-5" />}
-            chip="bg-secondary text-foreground"
-            valor={r.recentes[0]?.createdAtLabel ?? "—"}
-            label="Última candidatura"
-            hint={r.recentes[0]?.contactName ?? "—"}
-          />
+        <Kpi
+          icon={<User className="h-5 w-5" />}
+          chip="bg-secondary text-foreground"
+          valor={lider ? shortName(lider.nome) : "—"}
+          label="Quem mais recebeu"
+          hint={lider ? `${lider.total} candidatura(s)` : "sem distribuição"}
+        />
+          </>
         )}
         {/* APRESENTAÇÕES. O número grande é o de CONFIRMADAS, não o de
             agendadas (decisão do dono, 02/12/2026): agendar não é comparecer, e
@@ -505,6 +535,68 @@ export function AnaliseClientesPainel({
           }
         />
       </div>
+      </details>
+
+      {/* QUEM PEDIU APRESENTAÇÃO, E PARA QUANDO (08/12/2026, a pedido do dono).
+          O painel já dizia QUANTAS ("Confirmadas", com o total agendado na
+          dica) e nunca dizia QUEM — para descobrir, a vendedora ia à fila e
+          abria candidatura por candidatura.
+
+          METADE DA LARGURA e lista com teto de altura (08/12/2026, a pedido
+          do dono: "menor, como os outros"). A linha tem três colunas de texto
+          (nome, praça, quando), então um quarto de tela cortaria o nome da
+          lojista — meia tela cabe. E as 12 linhas do teto da consulta
+          empurravam o resto do painel para fora da dobra: agora a lista rola
+          dentro do cartão.
+
+          FORA DO `<details>` de propósito: ver a nota lá em cima. */}
+      <div className="lg:w-1/2">
+      <Painel titulo="Apresentações marcadas" icon={<CalendarClock className="h-3.5 w-3.5" />}>
+        {r.apresentacoes.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {r.agendaram === 0
+              ? "Nenhuma lojista marcou apresentação neste recorte."
+              : "Nenhuma apresentação com data neste recorte."}
+          </p>
+        ) : (
+          <>
+            <ul className="max-h-60 divide-y divide-border overflow-y-auto">
+              {r.apresentacoes.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-sm">
+                  <span className="font-medium">{a.contactName}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {a.city}/{a.state}
+                    {/* O NOME DA VENDEDORA só para a Gestão: na tela da
+                        vendedora toda linha é dela, e repetir o nome em cada
+                        uma rouba espaço do que muda. */}
+                    {ehGestao && a.sellerName ? ` · ${a.sellerName}` : ""}
+                  </span>
+                  <span className="ml-auto whitespace-nowrap tabular-nums">
+                    {a.diaLabel} às {a.horaLabel}
+                  </span>
+                  {/* CONFIRMADA é marca, não texto: a ausência dela significa
+                      "ninguém perguntou ainda", e escrever "não confirmada"
+                      afirmaria uma recusa que a lojista nunca deu. */}
+                  {a.confirmada && (
+                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                      confirmada
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {/* O teto da consulta é 12. Quando há mais, o número total já está
+                no cartão "Confirmadas" — isto só avisa que a lista foi cortada,
+                para ninguém a ler como "são só estas". */}
+            {r.agendaram > r.apresentacoes.length && (
+              <p className="pt-2 text-xs text-muted-foreground">
+                Mostrando as {r.apresentacoes.length} mais recentes de {r.agendaram}.
+              </p>
+            )}
+          </>
+        )}
+      </Painel>
+      </div>
 
       {/* Linha 3 — distribuições. O painel "Status das análises" (barra
           empilhada + lista dos quatro status) saiu em 30/10/2026: era o único
@@ -520,10 +612,15 @@ export function AnaliseClientesPainel({
           estreitos e dois vãos vazios. */}
       <div
         className={cn(
-          "grid gap-3 lg:grid-cols-2",
-          ehGestao ? "xl:grid-cols-4" : "xl:grid-cols-3",
+          "grid gap-3",
+          ehGestao ? "lg:grid-cols-2 xl:grid-cols-4" : "",
         )}
       >
+        {/* COMPARAÇÃO ENTRE VENDEDORAS, e por isso só para a Gestão desde
+            08/12/2026 (a pedido do dono). Para a vendedora o escopo já reduzia
+            este painel a uma barra só — a dela —, então ele ocupava uma coluna
+            inteira para repetir a "Taxa de Conversão" do cartão acima. */}
+        {ehGestao && (
         <Painel titulo="Taxa de conversão por vendedora" icon={<Percent className="h-3.5 w-3.5" />}>
           <Conversoes
             linhas={conversoes.map((v) => ({
@@ -536,6 +633,7 @@ export function AnaliseClientesPainel({
             }))}
           />
         </Painel>
+        )}
 
         {/* Distribuição por vendedora só existe para a Gestão: para a
             vendedora, o escopo já reduz o painel a uma barra dela. */}
