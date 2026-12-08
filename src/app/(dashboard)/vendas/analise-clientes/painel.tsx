@@ -537,54 +537,6 @@ export function AnaliseClientesPainel({
       </div>
       </details>
 
-      {/* QUEM PEDIU APRESENTAÇÃO, E PARA QUANDO (08/12/2026, a pedido do dono).
-          O painel já dizia QUANTAS ("Confirmadas", com o total agendado na
-          dica) e nunca dizia QUEM — para descobrir, a vendedora ia à fila e
-          abria candidatura por candidatura.
-
-          METADE DA LARGURA e lista com teto de altura (08/12/2026, a pedido
-          do dono: "menor, como os outros"). A linha tem três colunas de texto
-          (nome, praça, quando), então um quarto de tela cortaria o nome da
-          lojista — meia tela cabe. E as 12 linhas do teto da consulta
-          empurravam o resto do painel para fora da dobra: agora a lista rola
-          dentro do cartão.
-
-          FORA DO `<details>` de propósito: ver a nota lá em cima. */}
-      <div className="lg:w-1/2">
-      <Painel titulo="Apresentações marcadas" icon={<CalendarClock className="h-3.5 w-3.5" />}>
-        {r.apresentacoes.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            {r.agendaram === 0
-              ? "Nenhuma lojista marcou apresentação neste recorte."
-              : "Nenhuma apresentação com data neste recorte."}
-          </p>
-        ) : (
-          <>
-            <ul className="max-h-60 divide-y divide-border overflow-y-auto">
-              {r.apresentacoes.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-sm">
-                  <span className="font-medium">{a.contactName}</span>
-                  {a.sellerName && (
-                    <span className="text-xs text-muted-foreground">{a.sellerName}</span>
-                  )}
-                  <span className="ml-auto whitespace-nowrap tabular-nums">
-                    {a.diaLabel} às {a.horaLabel}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {/* O teto da consulta é 12. Quando há mais, o número total já está
-                no cartão "Confirmadas" — isto só avisa que a lista foi cortada,
-                para ninguém a ler como "são só estas". */}
-            {r.agendaram > r.apresentacoes.length && (
-              <p className="pt-2 text-xs text-muted-foreground">
-                Mostrando as {r.apresentacoes.length} mais recentes de {r.agendaram}.
-              </p>
-            )}
-          </>
-        )}
-      </Painel>
-      </div>
 
       {/* Linha 3 — distribuições. O painel "Status das análises" (barra
           empilhada + lista dos quatro status) saiu em 30/10/2026: era o único
@@ -665,6 +617,111 @@ export function AnaliseClientesPainel({
           />
         </Painel>
       </div>
+
+      {/* QUEM PEDIU APRESENTAÇÃO, E PARA QUANDO (08/12/2026, a pedido do dono).
+          O painel já dizia QUANTAS ("Confirmadas", com o total agendado na
+          dica) e nunca dizia QUEM — para descobrir, a vendedora ia à fila e
+          abria candidatura por candidatura.
+
+          DEPOIS DOS PAINÉIS E ANTES DA FILA (08/12/2026, a pedido do dono):
+          é uma lista de pessoas, não um número, então lê-se junto da tabela de
+          candidaturas e não no meio dos indicadores.
+
+          TABELA NO MESMO FORMATO DA FILA, e não uma lista de linhas soltas:
+          são seis campos por apresentação e o olho procura por coluna. As
+          classes das células são as mesmas de `page.tsx` de propósito — duas
+          tabelas na mesma tela com grades diferentes se leem como dois
+          sistemas.
+
+          TETO DE ALTURA porque a consulta traz até 12: sem ele a tabela
+          empurrava a fila para fora da dobra.
+
+          FORA DO `<details>` de propósito: ver a nota lá em cima. */}
+      <Painel titulo="Apresentações marcadas" icon={<CalendarClock className="h-3.5 w-3.5" />}>
+        {r.apresentacoes.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {r.agendaram === 0
+              ? "Nenhuma lojista marcou apresentação neste recorte."
+              : "Nenhuma apresentação com data neste recorte."}
+          </p>
+        ) : (
+          <>
+            <div className="max-h-72 overflow-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b text-left text-foreground">
+                  <tr>
+                    <th className="border-r border-border py-2 pr-4">Nome</th>
+                    <th className="border-r border-border py-2 pl-4 pr-4">Vendedora</th>
+                    <th className="border-r border-border py-2 pl-4 pr-4">Cidade</th>
+                    {/* Estreitas (`w-px whitespace-nowrap`) são as de largura
+                        fixa, como na fila: UF, data, hora e status. O espaço
+                        sobra para nome, vendedora e cidade, que variam. */}
+                    <th className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
+                      UF
+                    </th>
+                    <th className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
+                      Data
+                    </th>
+                    <th className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
+                      Hora
+                    </th>
+                    <th className="w-px whitespace-nowrap py-2 pl-4">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.apresentacoes.map((a) => (
+                    <tr
+                      key={a.id}
+                      className="border-b border-border transition-colors last:border-0 hover:bg-secondary/50"
+                    >
+                      <td className="border-r border-border py-2 pr-4 font-medium">
+                        {shortName(a.contactName)}
+                      </td>
+                      <td className="border-r border-border py-2 pl-4 pr-4">
+                        {a.sellerName ? shortName(a.sellerName) : "—"}
+                      </td>
+                      <td className="border-r border-border py-2 pl-4 pr-4">{a.city}</td>
+                      <td className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4">
+                        {a.state}
+                      </td>
+                      <td className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4 font-data">
+                        {a.diaLabel}
+                      </td>
+                      <td className="w-px whitespace-nowrap border-r border-border py-2 pl-4 pr-4 font-data">
+                        {a.horaLabel}
+                      </td>
+                      <td className="w-px whitespace-nowrap py-2 pl-4">
+                        {/* "AGUARDANDO", e nunca "Não confirmada": a resposta
+                            nula é "ninguém perguntou ainda", e o rótulo
+                            negativo afirmaria uma recusa que a lojista não
+                            deu. */}
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                            a.confirmada
+                              ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                              : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+                          )}
+                        >
+                          {a.confirmada ? "Confirmada" : "Aguardando"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* O teto da consulta é 12. Quando há mais, o número total já está
+                no cartão "Confirmadas" — isto só avisa que a lista foi cortada,
+                para ninguém a ler como "são só estas". */}
+            {r.agendaram > r.apresentacoes.length && (
+              <p className="pt-2 text-xs text-muted-foreground">
+                Mostrando as {r.apresentacoes.length} mais recentes de {r.agendaram}.
+              </p>
+            )}
+          </>
+        )}
+      </Painel>
 
     </div>
   );
