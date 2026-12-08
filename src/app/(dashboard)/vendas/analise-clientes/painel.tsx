@@ -348,7 +348,11 @@ export function AnaliseClientesPainel({
           com acessibilidade, teclado e o botão do navegador, e esta tela é um
           Server Component — um `useState` aqui obrigaria a transformar o painel
           inteiro em componente de cliente para ganhar uma seta.
-          `open` por padrão: quem nunca mexeu continua vendo o que via.
+          ABRE FECHADO PARA A VENDEDORA, ABERTO PARA A GESTÃO (09/12/2026, a
+          pedido do dono). São dois usos da mesma tela: a vendedora vem
+          trabalhar a fila e a tabela de apresentações, e os números a atrasam;
+          a Gestão vem justamente ver os números. `open={ehGestao}` e não um
+          toggle lembrado — é a diferença de papel, não de preferência.
 
           O QUE RECOLHE são TODOS os números: os cartões do funil, os
           destaques E os painéis de distribuição da linha 3 (09/12/2026, a
@@ -358,9 +362,9 @@ export function AnaliseClientesPainel({
           indicadores existe justamente para chegar nela mais rápido.
 
           shortcut: a escolha não é lembrada entre visitas, então cada
-          carregamento abre expandido. Guardar em `localStorage` quando alguém
-          reclamar de refazer o gesto. */}
-      <details open className="group space-y-4">
+          carregamento volta ao padrão do perfil. Guardar em `localStorage`
+          quando alguém reclamar de refazer o gesto. */}
+      <details open={ehGestao} className="group space-y-4">
         <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
           Indicadores
