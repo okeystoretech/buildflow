@@ -350,9 +350,12 @@ export function AnaliseClientesPainel({
           inteiro em componente de cliente para ganhar uma seta.
           `open` por padrão: quem nunca mexeu continua vendo o que via.
 
-          O QUE RECOLHE são os NÚMEROS. A lista de apresentações marcadas fica
-          de fora, logo abaixo: ela é o que a vendedora usa para trabalhar, e
-          recolher os indicadores existe justamente para chegar nela mais rápido.
+          O QUE RECOLHE são TODOS os números: os cartões do funil, os
+          destaques E os painéis de distribuição da linha 3 (09/12/2026, a
+          pedido do dono — recolher deixando quatro painéis em pé não é
+          recolher). A tabela de apresentações marcadas fica de fora, logo
+          abaixo: ela é o que a vendedora usa para trabalhar, e recolher os
+          indicadores existe justamente para chegar nela mais rápido.
 
           shortcut: a escolha não é lembrada entre visitas, então cada
           carregamento abre expandido. Guardar em `localStorage` quando alguém
@@ -535,8 +538,6 @@ export function AnaliseClientesPainel({
           }
         />
       </div>
-      </details>
-
 
       {/* Linha 3 — distribuições. O painel "Status das análises" (barra
           empilhada + lista dos quatro status) saiu em 30/10/2026: era o único
@@ -617,6 +618,7 @@ export function AnaliseClientesPainel({
           />
         </Painel>
       </div>
+      </details>
 
       {/* QUEM PEDIU APRESENTAÇÃO, E PARA QUANDO (08/12/2026, a pedido do dono).
           O painel já dizia QUANTAS ("Confirmadas", com o total agendado na
