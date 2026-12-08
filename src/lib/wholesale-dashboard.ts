@@ -82,15 +82,11 @@ export interface EntradaNoMes {
 export interface ApresentacaoAgendada {
   id: string;
   contactName: string;
-  city: string;
-  state: string;
   sellerName: string | null;
-  /** "10/03/2027". */
+  /** "10/03", SEM o ano — ver a nota no mapeamento. */
   diaLabel: string;
   /** "14:30". */
   horaLabel: string;
-  /** `true` só quando a lojista confirmou; nula ainda não é "não". */
-  confirmada: boolean;
 }
 
 export interface ContagemPorMotivo {
@@ -1046,10 +1042,7 @@ export async function resumoDoAtacado(
       select: {
         id: true,
         contactName: true,
-        city: true,
-        state: true,
         presentationAt: true,
-        presentationConfirmed: true,
         seller: { select: { name: true } },
       },
     }),
@@ -1223,13 +1216,13 @@ export async function resumoDoAtacado(
     apresentacoes: apresentacoesAgendadasRaw.map((a) => ({
       id: a.id,
       contactName: a.contactName,
-      city: a.city,
-      state: a.state,
       sellerName: a.seller?.name ?? null,
-      diaLabel: dataDaApresentacao(a.presentationAt!),
+      // SEM O ANO (08/12/2026, a pedido do dono): o formatador devolve
+      // "dd/mm/aaaa" e a lista corta os cinco primeiros. É uma agenda do que
+      // vem por aí — quem olha quer o dia, e o ano repetido em toda linha só
+      // ocupava a largura que o nome da lojista precisava.
+      diaLabel: dataDaApresentacao(a.presentationAt!).slice(0, 5),
       horaLabel: horaDaApresentacao(a.presentationAt!),
-      // Nula NÃO é "não": é "ninguém perguntou ainda". Só `true` vira marca.
-      confirmada: a.presentationConfirmed === true,
     })),
     porMotivo: agrupaPorMotivo(motivoRaw),
     porUf: agrupaPorUf(ufRaw),

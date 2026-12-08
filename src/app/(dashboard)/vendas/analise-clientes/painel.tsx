@@ -564,24 +564,12 @@ export function AnaliseClientesPainel({
               {r.apresentacoes.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-sm">
                   <span className="font-medium">{a.contactName}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {a.city}/{a.state}
-                    {/* O NOME DA VENDEDORA só para a Gestão: na tela da
-                        vendedora toda linha é dela, e repetir o nome em cada
-                        uma rouba espaço do que muda. */}
-                    {ehGestao && a.sellerName ? ` · ${a.sellerName}` : ""}
-                  </span>
+                  {a.sellerName && (
+                    <span className="text-xs text-muted-foreground">{a.sellerName}</span>
+                  )}
                   <span className="ml-auto whitespace-nowrap tabular-nums">
                     {a.diaLabel} às {a.horaLabel}
                   </span>
-                  {/* CONFIRMADA é marca, não texto: a ausência dela significa
-                      "ninguém perguntou ainda", e escrever "não confirmada"
-                      afirmaria uma recusa que a lojista nunca deu. */}
-                  {a.confirmada && (
-                    <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                      confirmada
-                    </span>
-                  )}
                 </li>
               ))}
             </ul>
