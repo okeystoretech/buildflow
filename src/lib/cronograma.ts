@@ -1,9 +1,9 @@
 /**
- * Leitura do cronograma de conteúdo. PURO: nada aqui vai à rede nem ao banco,
- * para poder ser conferido por script.
+ * Leitura do cronograma de conteúdo. Tudo puro: nada aqui vai à rede nem ao
+ * banco, para poder ser conferido por script.
  *
- * TODO RÓTULO CAI NO VALOR CRU quando não conhece a chave. O vocabulário
- * (status, etapa de funil, formato, plataforma, marca) é definido no OUTRO
+ * Todo rótulo cai no valor cru quando não conhece a chave. O vocabulário
+ * (status, etapa de funil, formato, plataforma, marca) é definido no outro
  * repositório: o dia em que o Marketing criar um status novo lá, esta tela
  * mostraria "undefined" num cronograma que parece completo. Mostrar
  * "ARQUIVADO" sem tradução é feio; mostrar "undefined" é defeito.
@@ -29,7 +29,7 @@ const FORMATO: Record<string, string> = {
   CARROSSEL: "Carrossel",
   LIVE: "Live",
   // Faltava, e por isso o chip do formulário saía "LANCAMENTO": sem tradução,
-  // o rótulo cai no valor cru do banco — caixa alta e sem cedilha.
+  // o rótulo cai no valor cru do banco, caixa alta e sem cedilha.
   LANCAMENTO: "Lançamento",
   OUTRO: "Outro",
 };
@@ -66,11 +66,11 @@ export interface DiaDoCronograma<T> {
 }
 
 /**
- * As atividades agrupadas por DIA, do mais próximo ao mais distante.
+ * As atividades agrupadas por dia, do mais próximo ao mais distante.
  *
- * O DIA SAI DA DATA EM UTC, igual ao que o Connect gravou. Converter para o
+ * O dia sai da data em UTC, igual ao que o Connect gravou. Converter para o
  * fuso de quem olha moveria a atividade de dia perto da meia-noite, e o cronograma
- * do Flow deixaria de bater com o do Connect lado a lado — a pior forma de
+ * do Flow deixaria de bater com o do Connect lado a lado. É a pior forma de
  * errar, porque as duas telas parecem certas separadas.
  *
  * Data ilegível não derruba a tela: a atividade vai para o fim, agrupada em "sem
@@ -94,7 +94,7 @@ export function agruparPorDia<T extends { scheduledAt: string }>(
     .sort((a, b) => (a.chave === "" ? 1 : b.chave === "" ? -1 : a.chave.localeCompare(b.chave)));
 }
 
-/** `YYYY-MM-DD` de hoje e de daqui a `dias`, em UTC — o recorte pedido ao Connect. */
+/** `YYYY-MM-DD` de hoje e de daqui a `dias`, em UTC: o recorte pedido ao Connect. */
 export function janela(agora: Date, diasAtras: number, diasAdiante: number): { de: string; ate: string } {
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   return {
@@ -106,15 +106,15 @@ export function janela(agora: Date, diasAtras: number, diasAdiante: number): { d
 /* ------------------------------------------------------------- calendário */
 
 /**
- * O CALENDÁRIO, em UTC do começo ao fim.
+ * O calendário, em UTC do começo ao fim.
  *
  * Mesma decisão de `agruparPorDia`, e pelo mesmo motivo: o dia de uma atividade é o
  * dia que o Connect gravou. Montar a grade no fuso de quem olha moveria a atividade
  * de célula perto da meia-noite, e o calendário do Flow deixaria de bater com o
- * do Connect lado a lado — a pior forma de errar, porque as duas telas parecem
+ * do Connect lado a lado. É a pior forma de errar, porque as duas telas parecem
  * certas quando vistas separadas.
  *
- * TUDO PURO: a tela é um componente de servidor sem estado, e a navegação é
+ * Tudo puro: a tela é um componente de servidor sem estado, e a navegação é
  * por `<Link>` com `?periodo=` e `?data=`. Nada aqui vai à rede.
  */
 
@@ -122,7 +122,7 @@ export type Periodo = "mes" | "semana" | "dia";
 
 const PERIODOS: readonly Periodo[] = ["mes", "semana", "dia"];
 
-/** O período pedido na URL. Qualquer outra coisa vira "mes" — a URL é digitável. */
+/** O período pedido na URL. Qualquer outra coisa vira "mes": a URL é digitável. */
 export function periodoDaQuery(valor: string | undefined): Periodo {
   return PERIODOS.includes(valor as Periodo) ? (valor as Periodo) : "mes";
 }
@@ -149,9 +149,9 @@ function segundaDa(d: Date): Date {
 /**
  * Os dias que a visão mostra, em ordem.
  *
- * No mês são SEMANAS INTEIRAS, da segunda da semana do dia 1 ao domingo da
+ * No mês são semanas inteiras, da segunda da semana do dia 1 ao domingo da
  * semana do último dia: uma grade com buraco na primeira linha não é um
- * calendário. Por isso a visão de mês mostra dias do mês vizinho — e é isso
+ * calendário. Por isso a visão de mês mostra dias do mês vizinho, e é isso
  * que a tela pinta de cinza.
  */
 export function diasDaVisao(periodo: Periodo, ancora: string): string[] {
@@ -180,7 +180,7 @@ export function recorteDaVisao(periodo: Periodo, ancora: string): { de: string; 
 /**
  * A âncora da visão anterior (-1) ou seguinte (+1).
  *
- * O mês anda pelo DIA 1, e não somando 30 dias: 31/01 + 1 mês cairia em 03/03,
+ * O mês anda pelo dia 1, e não somando 30 dias: 31/01 + 1 mês cairia em 03/03,
  * pulando fevereiro inteiro. Quem clica na seta espera o mês seguinte.
  */
 export function deslocar(periodo: Periodo, ancora: string, passo: -1 | 1): string {
@@ -217,12 +217,12 @@ export function rotuloDaVisao(periodo: Periodo, ancora: string): string {
 export function indexarPorDia<T extends { scheduledAt: string }>(
   atividades: T[],
 ): Map<string, T[]> {
-  // Reaproveita `agruparPorDia` para a chave do dia sair do MESMO lugar: duas
+  // Reaproveita `agruparPorDia` para a chave do dia sair do mesmo lugar: duas
   // contas de "que dia é esta atividade" divergiriam no primeiro fuso.
   return new Map(agruparPorDia(atividades).map((d) => [d.chave, d.atividades]));
 }
 
-/** `true` se a chave cai no mês da âncora — o resto da grade é mês vizinho. */
+/** `true` se a chave cai no mês da âncora. O resto da grade é mês vizinho. */
 export function doMesDaAncora(chave: string, ancora: string): boolean {
   return chave.slice(0, 7) === ancora.slice(0, 7);
 }
@@ -240,11 +240,11 @@ export function seloDeFormatos(formats: string[]): string | null {
 }
 
 /**
- * A PALETA DO CARD, copiada do Connect valor por valor (`src/lib/funnel.ts`,
+ * A paleta do card, copiada do Connect valor por valor (`src/lib/funnel.ts`,
  * constante `BRAND`). A grade é a mesma agenda nas duas ferramentas; duas
  * paletas para a mesma atividade fariam a pessoa duvidar de qual está certa.
  *
- * IGUAL NOS DOIS TEMAS, e isto é a escolha do Connect, não um esquecimento: os
+ * Igual nos dois temas, e isto é escolha do Connect, não esquecimento: os
  * dois tons de marca são claros e o texto sobre eles é fixo em escuro. Antes o
  * Flow tinha variante `dark:` própria (fundo quase preto, tinta da marca em
  * 30%), e no modo escuro os dois calendários não se pareciam em nada.
@@ -258,12 +258,12 @@ export const CORES_DE_MARCA: Record<string, { fundo: string; borda: string; text
   LOV_CLUB: { fundo: "#f8b4c4", borda: "#e895a8", texto: "#4a1420" },
 };
 
-/** A paleta da marca, ou `null` — marca nova do Connect cai no card neutro. */
+/** A paleta da marca, ou `null`: marca nova do Connect cai no card neutro. */
 export function corDeMarca(brand: string | null): { fundo: string; borda: string; texto: string } | null {
   return (brand && CORES_DE_MARCA[brand]) || null;
 }
 
-/** Classes do card SEM marca. Com marca, quem pinta é `corDeMarca` por style. */
+/** Classes do card sem marca. Com marca, quem pinta é `corDeMarca` por style. */
 export function corDoCard(brand: string | null): string {
   return corDeMarca(brand) ? "" : "border-border bg-secondary/40";
 }
@@ -271,8 +271,8 @@ export function corDoCard(brand: string | null): string {
 /**
  * A data e a hora da atividade, para o detalhe do card.
  *
- * EM UTC, igual à grade e a `agruparPorDia`. Usar o fuso de quem olha faria
- * uma atividade de 00:30Z aparecer como "21:30" do DIA ANTERIOR — dentro de um
+ * Em UTC, igual à grade e a `agruparPorDia`. Usar o fuso de quem olha faria
+ * uma atividade de 00:30Z aparecer como "21:30" do dia anterior, dentro de um
  * modal aberto a partir da célula do dia seguinte. O modal se contradiria com
  * a célula que o abriu, e as duas estariam "certas".
  *
@@ -303,7 +303,7 @@ export function dataEHoraDaAtividade(scheduledAt: string): { data: string; hora:
 /* --------------------------------------------------------- filtro de marca */
 
 /**
- * As marcas que o filtro oferece, TIRADAS DO MAPA DE RÓTULOS e não escritas de
+ * As marcas que o filtro oferece, tiradas do mapa de rótulos e não escritas de
  * novo: duas listas de marcas divergiriam no dia em que o Connect ganhasse uma
  * terceira, e o sintoma seria um filtro que esconde atividades sem avisar.
  */
@@ -315,10 +315,10 @@ export function marcaDaQuery(valor: string | undefined): string | null {
 }
 
 /**
- * As atividades da marca pedida. `null` é TODAS, e todas inclui as SEM MARCA.
+ * As atividades da marca pedida. `null` é todas, e todas inclui as sem marca.
  *
  * Atividade sem marca é estado válido no Connect, e some de qualquer filtro
- * específico — é o que se espera de um filtro, mas vale dizer: ela só aparece
+ * específico. É o que se espera de um filtro, mas vale dizer: ela só aparece
  * em "Todas".
  */
 export function filtrarPorMarca<T extends { brand: string | null }>(
@@ -331,17 +331,17 @@ export function filtrarPorMarca<T extends { brand: string | null }>(
 /* ------------------------------------------------ filtro de responsável */
 
 /**
- * O recorte por PESSOA, e ele casa por PRIMEIRO NOME — não por id.
+ * O recorte por pessoa, e ele casa por primeiro nome, não por id.
  *
  * Não é preguiça: é a única chave que existe nas duas origens. A atividade daqui
  * tem `ownerId`, mas a do Build.Connect atravessa a fronteira com o primeiro
  * nome e mais nada (o id e o e-mail do responsável não saem de lá, de
- * propósito). Filtrar por id esconderia TODA atividade do Connect no instante em
- * que alguém escolhesse uma pessoa — um filtro que apaga meia agenda sem
+ * propósito). Filtrar por id esconderia toda atividade do Connect no instante em
+ * que alguém escolhesse uma pessoa, e um filtro que apaga meia agenda sem
  * avisar é pior que um filtro grosseiro.
  *
- * O PREÇO: duas "Ana" diferentes contam como a mesma pessoa. É um empate real
- * e não dá para desfazer deste lado — o Connect teria de mandar um id, e a
+ * O preço: duas "Ana" diferentes contam como a mesma pessoa. É um empate real
+ * e não dá para desfazer deste lado. O Connect teria de mandar um id, e a
  * decisão de lá é não mandar.
  */
 export function responsaveisDaQuery(valor: string | undefined): string[] {
@@ -351,10 +351,10 @@ export function responsaveisDaQuery(valor: string | undefined): string[] {
 }
 
 /**
- * As atividades dessas pessoas. Lista vazia é "todas", e não "nenhuma" — o filtro
+ * As atividades dessas pessoas. Lista vazia é "todas", e não "nenhuma": o filtro
  * nasce vazio, e nesse estado a tela mostra o período inteiro.
  *
- * PEÇA SEM RESPONSÁVEL SOME quando há filtro, ao contrário da atividade sem marca,
+ * Peça sem responsável some quando há filtro, ao contrário da atividade sem marca,
  * que é permanente. A diferença é de propósito, e é a mesma do Connect: "só as
  * atividades da Fulana" é uma lista de pessoas, e uma atividade que não é de ninguém não
  * está nela.
@@ -388,12 +388,12 @@ export function funisDaQuery(valor: string | undefined): string[] {
 }
 
 /**
- * As atividades dessas etapas. LISTA VAZIA É "TODAS", não "nenhuma" — o filtro
+ * As atividades dessas etapas. Lista vazia é "todas", não "nenhuma": o filtro
  * nasce sem nada marcado, e nesse estado a tela mostra o período inteiro.
  *
- * ETAPA DESCONHECIDA SOME QUANDO HÁ FILTRO, e é inevitável: o vocabulário vem
+ * Etapa desconhecida some quando há filtro, e é inevitável: o vocabulário vem
  * do Connect, e uma etapa criada lá não tem botão aqui. Sem botão não há como
- * marcá-la, então ela só aparece em "todas" — o mesmo acordo da atividade sem
+ * marcá-la, então ela só aparece em "todas". Mesmo acordo da atividade sem
  * responsável.
  */
 export function filtrarPorFunil<T extends { funnel: string }>(
@@ -417,13 +417,13 @@ export interface FatiaDoFunil {
 /**
  * Quantas atividades em cada etapa do funil, e quanto isso é do total.
  *
- * AS TRÊS ETAPAS SEMPRE APARECEM, mesmo em zero: "nenhuma atividade de fundo de
+ * As três etapas sempre aparecem, mesmo em zero: "nenhuma atividade de fundo de
  * funil" é o achado mais útil que esta conta produz, e uma fatia que some
  * esconde exatamente isso.
  *
  * `NaN` seria o defeito óbvio aqui: período vazio dá divisão por zero, e
- * `0/0 = NaN` viraria uma barra de largura "NaN%" que o navegador ignora em
- * silêncio — um gráfico vazio que parece um gráfico quebrado.
+ * `0/0 = NaN` viraria uma barra de largura "NaN%" que o navegador ignora
+ * calado, um gráfico vazio que parece um gráfico quebrado.
  */
 export function contarPorFunil<T extends { funnel: string }>(atividades: T[]): FatiaDoFunil[] {
   const chaves = ["TOFU", "MOFU", "BOFU"];
@@ -440,9 +440,9 @@ export function contarPorFunil<T extends { funnel: string }>(atividades: T[]): F
 }
 
 /**
- * A contagem por etapa em cada dia da visão — as colunas do gráfico.
+ * A contagem por etapa em cada dia da visão: as colunas do gráfico.
  *
- * RECEBE OS DIAS PRONTOS (`diasDaVisao`) em vez de tirá-los das atividades: um dia
+ * Recebe os dias prontos (`diasDaVisao`) em vez de tirá-los das atividades: um dia
  * sem atividade nenhuma tem de aparecer como coluna vazia, e um eixo montado a
  * partir dos dados pularia esse dia, encostando segunda em quinta como se
  * fossem vizinhas.
@@ -460,7 +460,7 @@ export function funilPorDia<T extends { funnel: string; scheduledAt: string }>(
 }
 
 /**
- * O TETO DO EIXO do gráfico de área, na regra do Connect (`niceMax`): sempre um
+ * O teto do eixo do gráfico de área, na regra do Connect (`niceMax`): sempre um
  * múltiplo de 4 acima do pico, para as cinco linhas de grade caírem em números
  * inteiros.
  *
@@ -475,8 +475,8 @@ export function escalaDoEixo(pico: number): number {
 }
 
 /**
- * A ORDEM DE EMPILHAMENTO da área: BOFU na base, TOFU no topo. É a ordem do
- * Connect, e ela tem leitura — de baixo para cima é o caminho que o público
+ * A ordem de empilhamento da área: BOFU na base, TOFU no topo. É a ordem do
+ * Connect, e ela tem leitura: de baixo para cima é o caminho que o público
  * faz no funil.
  */
 export const EMPILHAMENTO = ["BOFU", "MOFU", "TOFU"] as const;
@@ -489,14 +489,14 @@ export interface CamadaDoFunil {
 }
 
 /**
- * As linhas ACUMULADAS da área empilhada.
+ * As linhas acumuladas da área empilhada.
  *
  * Três contagens soltas desenhadas na mesma escala se sobrepõem e a de baixo
  * desaparece atrás da de cima. Somar cada etapa às de baixo é o que faz as três
- * áreas ocuparem faixas próprias — e o topo da pilha passa a ser o total do
+ * áreas ocuparem faixas próprias, e o topo da pilha passa a ser o total do
  * dia, que é a leitura que o gráfico promete.
  *
- * ETAPA AUSENTE É SIMPLESMENTE PULADA, sem buraco na pilha: a contagem vem de
+ * Etapa ausente é simplesmente pulada, sem buraco na pilha: a contagem vem de
  * `funilPorDia`, que sempre devolve as três, mas um filtro futuro que esconda
  * uma etapa não pode deslocar as outras para cima do eixo.
  */
@@ -516,29 +516,29 @@ export function acumularFunil(
 /* ------------------------------------------------------------- autoria */
 
 /**
- * QUEM EDITA UMA ATIVIDADE: só o autor dela. PURA, e num lugar só.
+ * Quem edita uma atividade: só o autor dela. Função pura, e num lugar só.
  *
- * Mora aqui porque DOIS lugares precisam da mesma resposta e eles não podem
+ * Mora aqui porque dois lugares precisam da mesma resposta e eles não podem
  * discordar: a leitura, que decide se o card mostra o lápis
  * (`cronograma-data.ts`), e a action, que decide se a escrita passa
- * (`actions/cronograma.ts`). Escrita duas vezes, a regra diverge sem dar erro
- * — a tela oferece um botão que o servidor recusa, ou pior, esconde um botão
+ * (`actions/cronograma.ts`). Escrita duas vezes, a regra diverge sem dar erro:
+ * a tela oferece um botão que o servidor recusa, ou pior, esconde um botão
  * que o servidor aceitaria.
  *
- * SEM EXCEÇÃO PARA A GESTÃO, e isto é diferente do Build.Connect, onde o
+ * Sem exceção para a Gestão, e isto é diferente do Build.Connect, onde o
  * Admin tem override para organizar a agenda do time. A regra que o dono
  * pediu aqui é "cada um edita o que é seu"; uma exceção seria uma segunda
  * regra para alguém descobrir por acidente.
  *
- * AUTOR NULO É NINGUÉM. É atividade de conta removida (`onDelete: SetNull`):
+ * Autor nulo é ninguém. É atividade de conta removida (`onDelete: SetNull`):
  * ela continua no calendário, porque apagá-la junto perderia a agenda da
  * equipe, mas ninguém a edita. Sem a checagem explícita de nulo, um
  * `null === null` futuro abriria todas elas de uma vez.
  */
 export function podeEditarAtividade(createdById: string | null, viewerId: string): boolean {
-  // STRING VAZIA NÃO É ID DE NINGUÉM, e a checagem existe porque `""` é o que
+  // String vazia não é id de ninguém, e a checagem existe porque `""` é o que
   // um `?? ""` descuidado produz no caminho do `viewerId`. Sem ela, `"" === ""`
-  // daria `true` e liberaria a edição — um defeito que nenhum teste de tela
+  // daria `true` e liberaria a edição. É defeito que nenhum teste de tela
   // pegaria, porque na tela o id nunca chega vazio.
   if (!createdById || !viewerId) return false;
   return createdById === viewerId;
@@ -547,14 +547,14 @@ export function podeEditarAtividade(createdById: string | null, viewerId: string
 /* ------------------------------------------------------- selos coloridos */
 
 /**
- * A COR DE CADA FORMATO E DE CADA REDE, copiadas do Build.Connect valor por
+ * A cor de cada formato e de cada rede, copiadas do Build.Connect valor por
  * valor (`src/lib/funnel.ts`, constantes `FORMAT` e `PLATFORM`).
  *
  * Mesma decisão de `CORES_DE_MARCA`, e pelo mesmo motivo: a ficha das duas
- * ferramentas mostra a MESMA atividade, e um selo "Reel" roxo lá e cinza aqui
+ * ferramentas mostra a mesma atividade, e um selo "Reel" roxo lá e cinza aqui
  * faria a pessoa procurar a diferença que não existe.
  *
- * HEXADECIMAL FIXO, não token do tema, e isto é escolha do Connect: a cor
+ * Hexadecimal fixo, não token do tema, e isto é escolha do Connect: a cor
  * identifica o formato, não o estado da interface, então ela é a mesma nos
  * dois temas. Quem se adapta é a opacidade (ver `estiloDeSelo`).
  */
@@ -577,13 +577,13 @@ export const CORES_DE_PLATAFORMA: Record<string, string> = {
 };
 
 /**
- * A COR DE CADA ETAPA DO FUNIL, do Build.Connect valor por valor
+ * A cor de cada etapa do funil, do Build.Connect valor por valor
  * (`src/lib/funnel.ts`, constante `FUNNEL`).
  *
- * Antes daqui o Flow usava a escala `sky`/`amber`/`rose` do Tailwind: PERTO da
+ * Antes daqui o Flow usava a escala `sky`/`amber`/`rose` do Tailwind: perto da
  * do Connect, e nunca a mesma. Perto é o pior lugar para uma cor estar, porque
- * ninguém aponta a diferença e todo mundo a sente — e o funil é justamente o
- * único gráfico que as duas ferramentas desenham sobre os MESMOS três valores.
+ * ninguém aponta a diferença e todo mundo a sente, e o funil é justamente o
+ * único gráfico que as duas ferramentas desenham sobre os mesmos três valores.
  */
 export const CORES_DE_FUNIL: Record<string, string> = {
   TOFU: "#3b82f6",
@@ -592,23 +592,23 @@ export const CORES_DE_FUNIL: Record<string, string> = {
 };
 
 /**
- * A LEGENDA DO FUNIL, copiada do Build.Connect palavra por palavra
+ * A legenda do funil, copiada do Build.Connect palavra por palavra
  * (`src/lib/funnel.ts`, constante `FUNNEL`).
  *
- * TOFU, MOFU e BOFU são jargão, e o selo do card mostra a SIGLA CRUA porque é
+ * TOFU, MOFU e BOFU são jargão, e o selo do card mostra a sigla crua porque é
  * só o que cabe numa célula de sete colunas. Sem esta legenda a tela cobra um
- * vocabulário que ela nunca ensinou — e quem chega novo no Marketing vê três
+ * vocabulário que ela nunca ensinou, e quem chega novo no Marketing vê três
  * siglas de três letras sem nenhuma tradução em lugar nenhum da ferramenta.
  *
- * A COR SAI DE `CORES_DE_FUNIL`, não repetida aqui: duas listas da mesma cor
+ * A cor sai de `CORES_DE_FUNIL`, não repetida aqui: duas listas da mesma cor
  * divergem, e o sintoma seria uma legenda que explica um azul diferente do
  * azul que o calendário pinta.
  */
 export const FUNIL_LEGENDA: readonly {
   chave: string;
-  /** "TOFU (Topo)" — a sigla com a posição, que é o que a legenda traduz. */
+  /** "TOFU (Topo)": a sigla com a posição, que é o que a legenda traduz. */
   titulo: string;
-  /** "TOFU · Atração" — o rótulo curto do botão de filtro. */
+  /** "TOFU · Atração": o rótulo curto do botão de filtro. */
   curto: string;
   descricao: string;
 }[] = [
@@ -633,21 +633,21 @@ export const FUNIL_LEGENDA: readonly {
 ];
 
 /**
- * O selo: 35% na borda e 12% no fundo — os mesmos `59` e `1f` hexadecimais que
- * o Connect anexa à cor —, e o TEXTO PUXADO PARA A TINTA DO TEMA.
+ * O selo: 35% na borda e 12% no fundo, os mesmos `59` e `1f` hexadecimais que
+ * o Connect anexa à cor, e o texto puxado para a tinta do tema.
  *
- * A TINTA NÃO É MAIS A COR CHEIA, e isto foi medido, não achado. Cor cheia é o
+ * A tinta não é mais a cor cheia, e isto foi medido, não achado. Cor cheia é o
  * que estava aqui, e no tema claro o selo do MOFU (`#f5a524`) saía em 1,62:1 e
- * o do Carrossel (`#f97316`) em 2,14:1 sobre o próprio fundo — texto que não se
+ * o do Carrossel (`#f97316`) em 2,14:1 sobre o próprio fundo. Texto que não se
  * lê. No tema escuro os dois passavam, e é por isso que ninguém tinha visto.
  *
- * O CONNECT RESOLVE ISSO COM DUAS TINTAS POR COR (`text-[#fcd34d]` no escuro,
+ * O Connect resolve isso com duas tintas por cor (`text-[#fcd34d]` no escuro,
  * `[.light_&]:text-[#b45309]` no claro). Aqui sai uma mistura com
  * `--foreground`, que já é escura no tema claro e clara no escuro: dá o mesmo
  * resultado sem uma segunda tabela de cores para manter em dia, e um formato
  * novo criado no Connect já nasce legível nos dois temas.
  *
- * A COR CHEIA CONTINUA NA BORDA, que é quem carrega a identidade: contorno não
+ * A cor cheia continua na borda, que é quem carrega a identidade: contorno não
  * precisa de 4,5:1 porque não é texto, e a palavra escrita dentro do selo diz o
  * que ele é mesmo para quem não distingue a cor.
  *
@@ -663,7 +663,7 @@ export function estiloDeSelo(
 }
 
 /**
- * A MESMA RECEITA A PARTIR DA COR CRUA, para quem já tem a cor em mãos — o
+ * A mesma receita a partir da cor crua, para quem já tem a cor em mãos: o
  * chip do formulário, que recebe a sua de fora. Separada para não existir uma
  * segunda escrita dos mesmos `59` e `1f` em outro arquivo.
  */
@@ -676,13 +676,13 @@ export function estiloDaCor(cor: string): {
 }
 
 /**
- * A COR VIRANDO TINTA DE TEXTO sobre o fundo do tema: 40% dela, 60% da tinta
+ * A cor virando tinta de texto sobre o fundo do tema: 40% dela, 60% da tinta
  * do tema.
  *
  * 40/60 e nao meio a meio: com 50% o ambar do MOFU parava em 3,94:1 no tema
  * claro. Medido no navegador nos dois temas, nao estimado.
  *
- * NUM LUGAR SÓ porque dois usam: o selo translúcido e a descrição de cada etapa
+ * Num lugar só porque dois usam: o selo translúcido e a descrição de cada etapa
  * na legenda. Duas cópias da mistura divergiriam na primeira vez que alguém
  * ajustasse uma delas, e o sintoma seria uma legenda numa tinta e o selo que ela
  * explica em outra.
@@ -693,11 +693,11 @@ export const tintaDeTexto = (cor: string) =>
 /* ------------------------------------------------------ selos sólidos */
 
 /**
- * A SEGUNDA RECEITA DE SELO: cor cheia no fundo.
+ * A segunda receita de selo: cor cheia no fundo.
  *
- * O Build.Connect usa DUAS, e não é incoerência dele — é a superfície que
+ * O Build.Connect usa duas, e não é incoerência dele: é a superfície que
  * manda. Na ficha e nas telas largas o selo é translúcido sobre o fundo do
- * tema (`estiloDeSelo`). No CHIP DO CALENDÁRIO, que mede dois centímetros e
+ * tema (`estiloDeSelo`). No chip do calendário, que mede dois centímetros e
  * ainda por cima pode estar sobre o amarelo de uma marca, o selo é sólido: a
  * cor cheia é a única que não depende do que está atrás dela.
  */
@@ -722,12 +722,12 @@ const contraste = (a: number, b: number) =>
   (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 /**
- * A TINTA DE UM SELO SÓLIDO: branco ou quase-preto, o que ler melhor sobre a
+ * A tinta de um selo sólido: branco ou quase-preto, o que ler melhor sobre a
  * cor cheia. Calculado, não escolhido a dedo.
  *
  * Tinta fixa reprova de um jeito ou de outro: branco sobre o âmbar do MOFU
  * (`#f5a524`) fica em 1,98:1, e tinta escura sobre o azul do TOFU (`#3b82f6`)
- * fica pior que o branco. Comparar as duas por cor resolve as duas pontas — e
+ * fica pior que o branco. Comparar as duas por cor resolve as duas pontas, e
  * um formato novo criado no Connect já nasce com a tinta certa, sem ninguém
  * precisar lembrar de escolher.
  *

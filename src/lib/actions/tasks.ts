@@ -13,12 +13,12 @@ import { Prisma } from "@prisma/client";
 const TASKS_PATH = "/vendas/tarefas";
 
 /**
- * A chave "AAAA-MM-DD" virada instante, ou `null` se o dia não existe.
+ * Transforma "AAAA-MM-DD" em instante, ou devolve null se o dia não existir.
  *
- * O regex do schema aceita "2026-02-31", que tem a forma certa e não é um dia.
- * `instanteDoDia` o converteria em 03/03 sem reclamar — a tarefa iria parar
- * numa célula que a pessoa não escolheu. A ida e volta pela chave é o que
- * denuncia: 31/02 volta como 03/03 e não casa com o que entrou.
+ * O regex do schema acha "2026-02-31" lindo, porque a forma está certa. O
+ * instanteDoDia converteria isso pra 03/03 sem piscar, e a tarefa ia parar numa
+ * célula que ninguém escolheu. A volta pela chave é o dedo-duro: 31/02 sai como
+ * 03/03 e não bate com o que entrou.
  */
 function diaValido(chave: string): Date | null {
   const quando = instanteDoDia(chave);
@@ -29,10 +29,8 @@ function diaValido(chave: string): Date | null {
 const DIA_INVALIDO = "Dia inválido. Confira a data escolhida.";
 
 /**
- * Verifica se o usuario da sessao pode mexer na tarefa alvo.
- * - GESTAO: pode tudo.
- * - VENDAS: apenas as PROPRIAS tarefas.
- * Retorna a tarefa (se existir e permitida) ou null.
+ * Diz se a pessoa da sessão pode mexer nessa tarefa. Gestão pode tudo; vendas
+ * só nas próprias. Devolve a tarefa, ou null se não existe ou não é dela.
  */
 async function getOwnedTask(taskId: string, userId: string, role: string) {
   const task = await prisma.dailyTask.findUnique({ where: { id: taskId } });
@@ -41,7 +39,7 @@ async function getOwnedTask(taskId: string, userId: string, role: string) {
   return task;
 }
 
-/** Cria uma tarefa diaria para a vendedora logada (ou Gestao para si). */
+/** Cria tarefa pra quem está logado. A Gestão também só cria pra si. */
 export async function createTask(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
     const session = await requireRoleAction(["VENDAS", "GESTAO"]);
@@ -53,7 +51,7 @@ export async function createTask(raw: unknown): Promise<ActionResult<{ id: strin
     const scheduledOn = diaValido(d.scheduledOn);
     if (!scheduledOn) return actionError(DIA_INVALIDO);
 
-    // Nova tarefa entra no topo da coluna "A Fazer" (menor position).
+    // Entra no topo do "A Fazer": position menor fica em cima.
     const min = await prisma.dailyTask.aggregate({
       where: { userId: session.userId, status: "A_FAZER" },
       _min: { position: true },
@@ -81,7 +79,7 @@ export async function createTask(raw: unknown): Promise<ActionResult<{ id: strin
   }
 }
 
-/** Edita os campos de uma tarefa existente (dona ou Gestao). */
+/** Edita a tarefa. Só a dona ou a Gestão. */
 export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
   try {
     const session = await requireRoleAction(["VENDAS", "GESTAO"]);
@@ -95,36 +93,35 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     const scheduledOn = diaValido(d.scheduledOn);
     if (!scheduledOn) return actionError(DIA_INVALIDO);
 
-    // QUEM LEU O CARD CENSURADO NÃO ESCREVE TÍTULO NEM NOTAS.
+    // Quem leu o card censurado não escreve título nem notas.
     //
-    // O card de uma candidatura leva o nome da lojista no título e o WhatsApp
-    // dela nas notas, e a agenda os esconde de quem não é da ferramenta de
-    // atacado. Mas o formulário da ficha é semeado com o que a TELA mostra:
-    // sem esta guarda, um clique em Salvar gravava o título neutro e a nota
-    // vazia POR CIMA do nome e do telefone — para todo mundo, inclusive para a
-    // Gestão e para a próxima dona, e sem volta.
+    // O card de candidatura carrega o nome da lojista no título e o WhatsApp
+    // dela nas notas, e a agenda esconde isso de quem está fora do atacado. Só
+    // que o formulário da ficha nasce preenchido com o que a tela mostra. Sem
+    // esta guarda, um Salvar inocente gravava o título neutro e a nota vazia
+    // por cima do nome e do telefone, pra todo mundo, Gestão inclusive, e sem
+    // desfazer. Esse bug existiu de verdade.
     //
-    // O perfil que chega aqui é VENDAS com `salesModel` fora de ATACADO: o
-    // FINANCEIRO já para em `requireRoleAction`. Remarcar o dia, a hora e a
-    // categoria continua permitido — o compromisso é dela; o que ela não pode
-    // é reescrever o que não lhe foi mostrado.
-    // A DICA DO CLIENTE entra por OU, e nunca por E: ela só acrescenta veto.
-    // O veto do servidor olha o estado de AGORA, e o payload foi semeado com o
-    // que a tela mostrava ANTES — se a Gestão move a vendedora para Atacado
-    // nesse meio, o Salvar seguinte passaria a guarda e gravaria o título
-    // neutro por cima do nome da lojista. A dica viaja com o payload que foi
-    // semeado censurado, então ela não tem esse buraco de tempo. Aceitá-la sem
-    // conferir é seguro por ser monotônica: quem a manda só perde a própria
-    // edição.
+    // Quem chega aqui é VENDAS com salesModel fora de ATACADO. O Financeiro nem
+    // passa do requireRoleAction. Remarcar dia, hora e categoria continua
+    // liberado: o compromisso é dela. O que ela não pode é reescrever o que
+    // nunca lhe mostraram.
+    //
+    // A dica do cliente entra com OU, jamais com E, porque ela só soma veto. O
+    // veto do servidor olha o agora; o payload foi semeado com o antes. Se a
+    // Gestão mover a vendedora pro Atacado nesse intervalo, o Salvar seguinte
+    // passaria pela guarda e apagaria o nome da lojista. A dica viaja junto com
+    // o payload, então não tem esse buraco de tempo. Aceitá-la sem conferir é
+    // seguro porque só anda pra um lado: quem mentir sabota a própria edição.
     const deCandidatura = owned.leadId !== null;
-    // `atorDeUsuario` só é consultado quando o card É de candidatura: a tarefa
-    // manual, que é a maioria, não paga uma consulta para chegar no mesmo
-    // `false`.
+    // Só consulto o atorDeUsuario quando o card é de candidatura. A tarefa
+    // manual é a maioria esmagadora e não vai pagar uma ida ao banco pra
+    // chegar no mesmo false.
     const naFerramenta = deCandidatura && (await atorDeUsuario(session.userId)) !== null;
     const censurado = d.censurado === true || cardFoiCensurado(deCandidatura, naFerramenta);
 
-    // Recusado ANTES da escrita, e não corrigido calado: a pessoa apagou o
-    // campo de propósito e precisa saber que não foi gravado. Ver a regra.
+    // Recuso antes de escrever, e não conserto calado. Ela apagou de propósito
+    // e merece saber que não colou.
     if (apresentacaoPerdeuOHorario(deCandidatura, d.startTime)) {
       return actionError("Uma apresentação precisa de horário. Troque a hora, não a apague.");
     }
@@ -133,8 +130,8 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
       where: { id: d.id },
       data: {
         title: censurado ? undefined : d.title,
-        // REMARCAR é editar o dia: é por aqui que a tarefa muda de célula.
-        // Não há arrastar no calendário (ver a nota em `agenda-client.tsx`).
+        // Remarcar é editar o dia; é por aqui que a tarefa troca de célula.
+        // Arrastar no calendário não existe (a nota está em agenda-client.tsx).
         scheduledOn,
         startTime: d.startTime,
         endTime: d.endTime,
@@ -145,14 +142,13 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
     revalidatePath(TASKS_PATH);
     return actionOk(undefined);
   } catch (err) {
-    // REMARCAR É A AÇÃO QUE ESTA TELA PEDE de quem tem o card censurado — o
-    // aviso diz "o dia, a hora e a categoria continuam seus" —, e remarcar é
-    // justamente o que bate no índice único parcial `apresentacao_slot_unico`
-    // (userId, scheduledOn, startTime) quando ela já tem outra apresentação
-    // naquele horário. Sem este braço, o `err.message` do Prisma ia inteiro
-    // para o `<p>` do modal: várias linhas, um caminho absoluto do servidor e
-    // nenhuma pista de que o problema é o horário estar ocupado. Mesmo
-    // tratamento que `setLeadSeller` dá ao mesmo índice.
+    // A tela pede remarcação pra quem tem o card censurado ("o dia, a hora e a
+    // categoria continuam seus"), e remarcar é exatamente o que esbarra no
+    // índice único parcial apresentacao_slot_unico quando ela já tem outra
+    // apresentação naquele horário. Sem este braço, o err.message do Prisma ia
+    // inteiro pro <p> do modal: três linhas, um caminho absoluto do servidor e
+    // zero pista de que o problema é horário ocupado. O setLeadSeller trata o
+    // mesmo índice do mesmo jeito.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return actionError("Já existe uma apresentação neste dia e horário para esta vendedora.");
     }
@@ -160,7 +156,7 @@ export async function updateTask(raw: unknown): Promise<ActionResult<void>> {
   }
 }
 
-/** Move a tarefa para outra coluna (A_FAZER / FAZENDO / CONCLUIDA). */
+/** Troca a tarefa de coluna: A_FAZER, FAZENDO, CONCLUIDA. */
 export async function moveTask(raw: unknown): Promise<ActionResult<void>> {
   try {
     const session = await requireRoleAction(["VENDAS", "GESTAO"]);
@@ -171,7 +167,7 @@ export async function moveTask(raw: unknown): Promise<ActionResult<void>> {
     const owned = await getOwnedTask(id, session.userId, session.role);
     if (!owned) return actionError("Tarefa não encontrada ou sem permissão.");
 
-    // Entra no topo da coluna destino (menor position).
+    // Chega no topo da coluna destino.
     const min = await prisma.dailyTask.aggregate({
       where: { userId: owned.userId, status },
       _min: { position: true },
@@ -186,7 +182,7 @@ export async function moveTask(raw: unknown): Promise<ActionResult<void>> {
   }
 }
 
-/** Exclui uma tarefa (dona ou Gestao). */
+/** Exclui a tarefa. Dona ou Gestão. */
 export async function deleteTask(id: string): Promise<ActionResult<void>> {
   try {
     const session = await requireRoleAction(["VENDAS", "GESTAO"]);

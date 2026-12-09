@@ -5,23 +5,22 @@ import { useFilterQuery } from "@/hooks/use-filter-query";
 import { SELECT_BRAND_LABEL, SELECT_BRANDS } from "@/lib/select-brand";
 
 /**
- * Os dois recortes dos Agendamentos: MARCA e VENDEDORA.
+ * Os dois recortes da agenda: marca e vendedora.
  *
- * Moram num componente de cliente porque `<select>` precisa de JavaScript,
- * enquanto a navegação de período e a troca de vista continuam sendo `<Link>`
- * do servidor. `useFilterQuery` PRESERVA os params que não gerencia, então os
- * dois convivem na mesma URL sem um apagar o outro — e o `href` da página faz
- * o caminho de volta, carregando marca e vendedora ao andar de mês.
+ * É componente de cliente porque select precisa de JavaScript. O resto da
+ * barra (período, troca de vista) continua sendo Link do servidor, e os dois
+ * convivem na mesma URL porque o useFilterQuery não mexe em param que não é
+ * dele. A volta quem faz é o href da página, que carrega marca e vendedora
+ * quando você anda de mês.
  *
- * A MARCA ESCONDE A TAREFA ESCRITA À MÃO, e é a decisão do dono (08/12/2026):
- * escolher uma marca é pedir "só o que veio das páginas dela", e a tarefa que
- * a vendedora digitou não veio de página nenhuma. Sem marca escolhida, a
- * agenda é a de sempre.
+ * Escolher marca some com a tarefa digitada à mão. Isso é de propósito: pedir
+ * uma marca é pedir "o que veio das páginas dela", e o que a vendedora anotou
+ * no caderno não veio de página nenhuma. Sem marca, a agenda é a de sempre.
  *
- * O FILTRO DE VENDEDORA SÓ APARECE PARA A GESTÃO porque só ela vê agenda que
- * não é a dela — para a vendedora o recorte já está fixo na consulta, e um
- * seletor com um nome só seria um controle que não controla nada. Esconder
- * aqui é conveniência; quem recusa de verdade é o servidor.
+ * O select de vendedora só aparece pra Gestão, porque só ela vê agenda alheia.
+ * Para a vendedora seria um menu de uma opção só, o que é um botão que não faz
+ * nada. E para constar: esconder aqui é conforto visual. Quem recusa de
+ * verdade é o servidor.
  */
 export function AgendamentosFiltros({
   defaultMarca,
@@ -30,7 +29,7 @@ export function AgendamentosFiltros({
 }: {
   defaultMarca: string;
   defaultVendedora: string;
-  /** Vazio para quem não é da Gestão — e aí o seletor não é desenhado. */
+  /** Vazio para quem não é da Gestão, e aí nem desenho o select. */
   vendedoras: { id: string; name: string }[];
 }) {
   const f = useFilterQuery(

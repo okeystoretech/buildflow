@@ -1,10 +1,10 @@
 // Checagem da composição que a Server Action de decisão obedece.
 // Rodar com: npx tsx scripts/checks/wholesale-decision-flow.ts
 //
-// O que está em jogo: a action junta duas regras puras (quem pode decidir, e
-// o que o veredito grava). Esta checagem prende a ORDEM delas: permissão
-// primeiro, invariante depois. Invertido, a mensagem de erro revelaria a
-// existência e o estado de um lead a quem não pode vê-lo.
+// A action junta duas regras puras: quem pode decidir, e o que o veredito
+// grava. Esta checagem prende a ordem delas, permissão primeiro e invariante
+// depois. Invertido, a mensagem de erro revelaria a existência e o estado de
+// um lead a quem não pode vê-lo.
 import {
   canDecideLead,
   resolveDecision,
@@ -34,11 +34,11 @@ function simular(
 }
 
 /**
- * A MESMA ordem em `setLeadPurchase`, que é onde ela passou a importar mais.
+ * A mesma ordem em `setLeadPurchase`, que é onde ela passou a importar mais.
  *
- * `lead.status` entra junto do `sellerId` porque a action lê os dois na MESMA
+ * `lead.status` entra junto do `sellerId` porque a action lê os dois na mesma
  * consulta de permissão, e a invariante da compra depende do status. Invertida,
- * "Só uma candidatura aprovada tem estado de compra." contaria a quem NÃO pode
+ * "Só uma candidatura aprovada tem estado de compra." contaria a quem não pode
  * ver o lead que ele existe e que não está aprovado.
  */
 function simularCompra(
@@ -75,7 +75,7 @@ check(
   { gravar: { status: "APROVADO", ok: true, rejectionCode: null, cautionReason: null } },
 );
 
-// COMPROU como STATUS não existe mais: é "Status inválido.", igual a qualquer
+// COMPROU como status não existe mais: é "Status inválido.", igual a qualquer
 // valor desconhecido. A compra tem eixo próprio, logo abaixo.
 check(
   "comprou como status: recusa igual a status inventado",
@@ -83,11 +83,11 @@ check(
   { error: "Status inválido." },
 );
 
-// --- A compra, e a MESMA ordem ----------------------------------------------
-// Esta é a asserção que o script existe para travar: a permissão vem ANTES da
-// invariante. Uma candidatura de OUTRA vendedora recebe "negado", e não
-// "só aprovada tem compra" — a segunda confirmaria a quem não pode ver o lead
-// que ele existe e que não está aprovado.
+// --- a compra, e a mesma ordem ----------------------------------------------
+// Esta é a asserção que o script existe para travar: a permissão vem antes da
+// invariante. Uma candidatura de outra vendedora recebe "negado", e não
+// "só aprovada tem compra", porque a segunda confirmaria a quem não pode ver o
+// lead que ele existe e que não está aprovado.
 check(
   "compra em lead de outra vendedora: nega ANTES de olhar o status",
   simularCompra(atacado, { sellerId: "u9", status: "EM_ANALISE" }, "COMPROU"),

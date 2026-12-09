@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useFilterQuery } from "@/hooks/use-filter-query";
 
 /**
- * Busca por NOME da candidata, no cabeçalho do bloco de Candidaturas.
+ * Busca por nome da candidata, no cabeçalho do bloco de Candidaturas.
  *
  * Morava na barra de filtros até 30/10/2026, quando saiu de lá a pedido do
  * dono. O lugar faz sentido: procurar uma candidata pelo nome é o que se faz
@@ -15,8 +15,8 @@ import { useFilterQuery } from "@/hooks/use-filter-query";
  * Mesmo desenho de `vendas/busca-client.tsx`: campo com lupa, debounce do
  * `useFilterQuery` e um "X" que limpa na hora.
  *
- * HOOK PRÓPRIO, separado do da barra de filtros — e é por isso que
- * `useFilterQuery` passou a PRESERVAR os params que não conhece. Com a versão
+ * Hook próprio, separado do da barra de filtros, e é por isso que
+ * `useFilterQuery` passou a preservar os params que não conhece. Com a versão
  * antiga, que montava a URL só com as chaves do próprio hook, digitar aqui
  * apagaria status, compra, período e o resto; e mexer num filtro apagaria a
  * busca. O estado de cada controle é a URL, e cada um escreve só a sua chave.

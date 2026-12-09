@@ -3,9 +3,9 @@ import { isValidRejectionCode } from "@/lib/wholesale-rejection-codes";
 /**
  * Acesso e transição de status da Análise de Clientes.
  *
- * Puro, no padrão de `permissions.ts`: quem chama carrega a linha do banco e
- * obedece. A guarda real é na Server Action — esconder o botão na tela não é
- * controle de acesso.
+ * Puro, no padrão do permissions.ts: quem chama carrega a linha do banco e
+ * obedece. A guarda real é na Server Action, porque esconder o botão na tela não
+ * é controle de acesso.
  */
 
 export interface WholesaleActor {
@@ -18,9 +18,9 @@ export const WHOLESALE_DENIED_MSG =
   "Você não tem permissão para acessar a Análise de Clientes.";
 
 /**
- * A ferramenta é do perfil Vendas no escopo Atacado, mais a Gestão (decisões
- * 15 e 16). FINANCEIRO fica fora (decisão 17): `permissions.ts` lhe dá
- * paridade com Vendas em PEDIDOS, e candidatura a revenda não é pedido.
+ * A ferramenta é do perfil Vendas no escopo Atacado, mais a Gestão (decisões 15 e
+ * 16). O Financeiro fica fora (decisão 17): o permissions.ts dá pra ele paridade
+ * com Vendas em pedidos, e candidatura a revenda não é pedido.
  */
 export function canUseWholesaleTool(actor: WholesaleActor): boolean {
   if (actor.role === "GESTAO") return true;
@@ -28,9 +28,8 @@ export function canUseWholesaleTool(actor: WholesaleActor): boolean {
 }
 
 /**
- * Vendedora de atacado vê só os próprios — inclusive NÃO vê os sem dono, que
- * são da fila da Gestão. Espelha `/vendas`, onde VENDAS vê só os próprios
- * pedidos.
+ * Vendedora de atacado vê só os próprios, e não vê os sem dono, que são da fila
+ * da Gestão. Espelha o /vendas, onde Vendas vê só os próprios pedidos.
  */
 export function canSeeLead(
   actor: WholesaleActor,
@@ -38,9 +37,9 @@ export function canSeeLead(
 ): boolean {
   if (!canUseWholesaleTool(actor)) return false;
   if (actor.role === "GESTAO") return true;
-  // `actor.userId` conferido explicitamente: sem isto, ator e lead ambos com o
-  // campo `undefined` casavam e a função devolvia `true`. Inalcançável hoje —
-  // `atorAtual` sempre preenche o id —, mas `listLeadsFor` já decidiu que esta
+  // O actor.userId é conferido explicitamente. Sem isto, ator e lead ambos com o
+  // campo undefined casavam e a função devolvia true. É inalcançável hoje, porque
+  // o atorAtual sempre preenche o id, mas o listLeadsFor já decidiu que esta
   // classe de comparação merece guarda, e "comparar dois vazios" é como um
   // controle de acesso passa a liberar em vez de negar.
   if (!actor.userId) return false;
@@ -48,13 +47,13 @@ export function canSeeLead(
 }
 
 /**
- * TROCAR A DONA é só da Gestão, e não segue quem pode decidir.
+ * Trocar a dona é só da Gestão, e não segue quem pode decidir.
  *
- * Decidir é o trabalho da vendedora; trocar a dona redistribui trabalho e
- * comissão entre duas pessoas. Se a vendedora pudesse, ela tiraria candidatura
- * da colega ou empurraria para ela a que não quer — e a função é `canSeeLead`
- * mais um `role`, não uma variação dela, justamente para esta diferença ficar
- * escrita e não depender de quem leu `canDecideLead` por último.
+ * Decidir é o trabalho da vendedora, e trocar a dona redistribui trabalho e
+ * comissão entre duas pessoas. Se a vendedora pudesse, ela tiraria candidatura da
+ * colega ou empurraria pra ela a que não quer. A função é canSeeLead mais um role,
+ * e não uma variação dela, justamente pra esta diferença ficar escrita e não
+ * depender de quem leu canDecideLead por último.
  */
 export function canChangeLeadSeller(actor: WholesaleActor): boolean {
   return canUseWholesaleTool(actor) && actor.role === "GESTAO";
@@ -69,26 +68,26 @@ export function canDecideLead(
 }
 
 /**
- * OS STATUS QUE O SISTEMA ESCREVE, e a lista única deles.
+ * Os status que o sistema escreve, e a lista única deles.
  *
- * `WholesaleLeadStatus` tem um sexto valor, `COMPROU`, que é LEGADO: ele existe
- * no enum do Postgres só para o `WholesaleLeadEvent` histórico continuar
- * verdadeiro, e nenhum caminho de código o escreve desde que a compra virou
- * eixo próprio (`WholesalePurchaseState`). Ver a nota no schema.
+ * O WholesaleLeadStatus tem um sexto valor, COMPROU, que é legado: ele existe no
+ * enum do Postgres só pro WholesaleLeadEvent histórico continuar verdadeiro, e
+ * caminho de código nenhum escreve ele desde que a compra virou eixo próprio, o
+ * WholesalePurchaseState. Ver a nota no schema.
  *
- * Por isso NÃO se itera `Object.values(WholesaleLeadStatus)` para montar lista
- * de opções, balde de contagem ou validação: o valor legado vazaria em todos.
- * Quem precisa dos status vivos usa esta const — ela é a fonte, e antes dela a
- * mesma lista estava escrita à mão em quatro lugares que divergiam sozinhos.
+ * Por isso não se itera Object.values(WholesaleLeadStatus) pra montar lista de
+ * opções, balde de contagem ou validação: o valor legado vazaria em todos. Quem
+ * precisa dos status vivos usa esta const. Ela é a fonte, e antes dela a mesma
+ * lista estava escrita à mão em quatro lugares que divergiam sozinhos.
  */
 export const STATUS_VIVOS = ["EM_ANALISE", "APROVADO", "REPROVADO", "CUIDADO"] as const;
 
 /**
- * Os três estados do eixo de COMPRA, na ordem do funil.
+ * Os três estados do eixo de compra, na ordem do funil.
  *
- * `CADENCIA` é onde toda aprovada começa: está na régua de contato e ainda não
- * comprou. `NAO_COMPROU` é decisão humana — a reconciliação automática
- * (`wholesale-compra.ts`) nunca a desfaz.
+ * CADENCIA é onde toda aprovada começa: está na régua de contato e ainda não
+ * comprou. NAO_COMPROU é decisão humana, e a reconciliação automática do
+ * wholesale-compra.ts nunca desfaz ela.
  */
 export const PURCHASE_STATES = ["CADENCIA", "COMPROU", "NAO_COMPROU"] as const;
 
@@ -107,10 +106,10 @@ export type DecisionResult =
 /**
  * As invariantes do veredito, num só lugar.
  *
- * Além de recusar veredito sem motivo (decisões 8 e 10), esta função APAGA o
- * campo que deixou de valer. Trocar REPROVADO por CUIDADO sem limpar o código
- * deixaria a tela exibindo um motivo de reprovação sob um alerta de risco — a
- * informação continuaria lá, errada, e ninguém saberia que ela é resto.
+ * Além de recusar veredito sem motivo (decisões 8 e 10), esta função apaga o campo
+ * que deixou de valer. Trocar REPROVADO por CUIDADO sem limpar o código deixaria a
+ * tela exibindo um motivo de reprovação sob um alerta de risco: a informação
+ * continuaria lá, errada, e ninguém saberia que ela é resto.
  */
 export function resolveDecision(input: DecisionInput): DecisionResult {
   if (!STATUS_VIVOS.includes(input.toStatus as (typeof STATUS_VIVOS)[number])) {
@@ -137,19 +136,19 @@ export function resolveDecision(input: DecisionInput): DecisionResult {
 export type PurchaseResult = { error: string } | { ok: true; purchaseState: PurchaseState };
 
 /**
- * A invariante do eixo de compra: ELE SÓ EXISTE PARA QUEM FOI APROVADA.
+ * A invariante do eixo de compra: ele só existe pra quem foi aprovada.
  *
- * "Comprou" sem análise não é um caminho que o negócio tenha — e marcar compra
- * numa candidatura reprovada colocaria no numerador da conversão uma venda que
- * nunca foi julgada. A regra é a mesma que `resolveDecision` guardava enquanto
- * COMPROU era status; mudou de lugar junto com o dado.
+ * "Comprou" sem análise não é um caminho que o negócio tenha, e marcar compra numa
+ * candidatura reprovada colocaria no numerador da conversão uma venda que nunca
+ * foi julgada. A regra é a mesma que o resolveDecision guardava enquanto COMPROU
+ * era status, e mudou de lugar junto com o dado.
  *
- * O `status` vem de FORA, lido do banco por quem chama, porque esta função é
- * pura — e porque o valor tem de ser o do banco, não o que a tela diz que era:
- * a lista pode estar aberta há meia hora e a candidatura ter sido reprovada
- * nesse meio-tempo por outra pessoa.
+ * O status vem de fora, lido do banco por quem chama, porque esta função é pura, e
+ * porque o valor tem que ser o do banco, não o que a tela diz que era: a lista pode
+ * estar aberta há meia hora e a candidatura ter sido reprovada nesse meio-tempo por
+ * outra pessoa.
  *
- * Conferido AQUI, e não só escondendo o dropdown na linha não-aprovada: a tela
+ * Conferido aqui, e não só escondendo o dropdown na linha não-aprovada: a tela
  * esconder é conveniência, esta função é a autoridade.
  */
 export function resolvePurchase(input: {

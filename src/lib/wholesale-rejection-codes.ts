@@ -1,11 +1,11 @@
 /**
  * Os 34 motivos de reprovação de um cadastro de atacado.
  *
- * POR QUE MÓDULO E NÃO TABELA (decisão 11 da spec): é o idioma deste projeto
+ * Por que módulo e não tabela (decisão 11 da spec): é o idioma deste projeto
  * para regra decidível (`order-flow.ts`, `finance-constants.ts`), e um script
  * confere a taxonomia inteira sem subir banco. O lead guarda o `code` como
  * string, então aposentar um código no futuro não apaga a leitura do histórico
- * de quem já foi reprovado por ele — o mesmo princípio que manteve EMBALADO no
+ * de quem já foi reprovado por ele. Mesmo princípio que manteve EMBALADO no
  * enum do Postgres.
  *
  * O rótulo de categoria vem da célula mesclada da planilha. Em particular
@@ -17,9 +17,9 @@ export interface RejectionCode {
   /** Dois dígitos, com zero à esquerda. É a chave gravada no lead. */
   code: string;
   category: string;
-  /** "Descrição Curta / Motivo" na planilha — o que aparece no dropdown. */
+  /** "Descrição Curta / Motivo" na planilha: o que aparece no dropdown. */
   label: string;
-  /** "Detalhamento / Critério" — o texto de apoio à decisão. */
+  /** "Detalhamento / Critério": o texto de apoio à decisão. */
   criteria: string;
 }
 

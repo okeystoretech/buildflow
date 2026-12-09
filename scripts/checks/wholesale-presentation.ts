@@ -1,10 +1,10 @@
 // Checagem dos textos da apresentação agendada na LP de atacado.
 // Rodar com: npx tsx scripts/checks/wholesale-presentation.ts
 //
-// O que está em jogo: estes textos viram o CARD da tarefa e o PUSH que chega no
-// celular da vendedora. Ela não confere o banco — ela lê o card e vai. Hora
+// Estes textos viram o card da tarefa e o push que chega no celular da
+// vendedora. Ela não confere o banco, ela lê o card e vai. Hora
 // formatada no fuso errado manda a vendedora três horas fora do compromisso, e
-// esse é exatamente o erro que a coluna `presentationAt` existe para evitar.
+// esse é exatamente o erro que a coluna presentationAt existe pra evitar.
 import {
   textosDaApresentacao,
   dataDaApresentacao,
@@ -24,15 +24,15 @@ function check(nome: string, obtido: unknown, esperado: unknown) {
   }
 }
 
-// 17:30Z = 14:30 em Brasília (UTC-3). É o instante que `validarApresentacao`
+// 17:30Z = 14:30 em Brasília (UTC-3). É o instante que o validarApresentacao
 // produz a partir de "14:30" digitado pela lojista.
 const QUANDO = new Date("2027-03-10T17:30:00.000Z");
 
 check("data no fuso do negócio", dataDaApresentacao(QUANDO), "10/03/2027");
 check("hora no fuso do negócio", horaDaApresentacao(QUANDO), "14:30");
 
-// A VIRADA DO DIA é o caso que separa os dois fusos. 02:00Z do dia 11 é
-// 23:00 do dia 10 em Brasília: formatado em UTC, o card diria o dia errado.
+// A virada do dia é o caso que separa os dois fusos. 02:00Z do dia 11 é 23:00 do
+// dia 10 em Brasília: formatado em UTC, o card diria o dia errado.
 const VIRADA = new Date("2027-03-11T02:00:00.000Z");
 check("virada do dia: data de Brasília", dataDaApresentacao(VIRADA), "10/03/2027");
 check("virada do dia: hora de Brasília", horaDaApresentacao(VIRADA), "23:00");
@@ -44,9 +44,9 @@ const t = textosDaApresentacao({
   quando: QUANDO,
 });
 
-// A DATA NÃO PODE ESTAR NO TÍTULO. Quem guarda o dia é `DailyTask.scheduledOn`,
-// e quem o mostra é a célula do calendário (ou a linha de data do card no
-// quadro). Repetida aqui, ela empurra o NOME para fora da célula.
+// A data não pode estar no título. Quem guarda o dia é DailyTask.scheduledOn, e
+// quem mostra ele é a célula do calendário, ou a linha de data do card no quadro.
+// Repetida aqui, ela empurra o nome pra fora da célula.
 check("título não repete a data", t.titulo.includes("10/03/2027"), false);
 check("título não repete a hora", t.titulo.includes("14:30"), false);
 check("título traz o nome, sem os espaços da digitação", t.titulo.includes("— Ana Souza"), true);
@@ -62,34 +62,34 @@ const lov = textosDaApresentacao({ ...{ contactName: "Bia", phone: "85988887777"
 check("Lov Club pelo nome de exibição, não pelo enum", lov.notas.includes("Lov Club"), true);
 check("nenhum texto vaza o enum cru", lov.notas.includes("LOV_CLUB"), false);
 
-// O push é lido fora de contexto — na tela de bloqueio, sem o card ao lado —,
-// então ele diz QUEM e QUANDO. Chega no instante do agendamento, para a dona
-// de então, que é da ferramenta de atacado por definição.
+// O push é lido fora de contexto, na tela de bloqueio, sem o card do lado, então
+// ele diz quem e quando. Chega no instante do agendamento, pra dona de então, que
+// é da ferramenta de atacado por definição.
 check("push diz quem", t.push.includes("Ana Souza"), true);
 check("push diz o dia", t.push.includes("10/03/2027"), true);
 check("push diz a hora", t.push.includes("14:30"), true);
 
-// O SININHO NÃO DIZ QUEM, e esta é a diferença que custou caro.
+// O sininho não diz quem, e esta é a diferença que custou caro.
 //
-// `Notification` FICA: o sino mostra as 30 últimas, e a vendedora pode sair da
-// ferramenta de atacado depois (trocada para Varejo, ou para outro setor). A
-// rota /api/notifications confere apenas a sessão — não tem como saber quais
-// mensagens são de atacado para esconder só essas. Com o nome gravado, o perfil
-// de quem a agenda acabou de proteger lia o nome da lojista no sino, um clique
-// ao lado do card onde ele tinha sido tirado.
+// Notification fica: o sino mostra as 30 últimas, e a vendedora pode sair da
+// ferramenta de atacado depois, trocada pra Varejo ou pra outro setor. A rota
+// /api/notifications confere apenas a sessão, e não tem como saber quais mensagens
+// são de atacado pra esconder só essas. Com o nome gravado, o perfil de quem a
+// agenda acabou de proteger lia o nome da lojista no sino, um clique do lado do
+// card onde ele tinha sido tirado.
 //
-// O dia e a hora ficam: eles dizem o que ela precisa saber para abrir a
-// agenda, e não identificam a lojista.
+// O dia e a hora ficam: eles dizem o que ela precisa saber pra abrir a agenda, e
+// não identificam a lojista.
 check("sininho NÃO diz quem", t.notificacao.includes("Ana Souza"), false);
 check("sininho diz o dia", t.notificacao.includes("10/03/2027"), true);
 check("sininho diz a hora", t.notificacao.includes("14:30"), true);
 check("sininho diz que é de atacado, para ela saber onde olhar", t.notificacao.includes("atacado"), true);
 
 // --- a coluna "Agendou" da fila -------------------------------------------
-// O caso que importa: NULO NAO E "NAO". Candidatura importada de planilha e
-// toda candidatura anterior a 12/11/2026 tem nulo nas tres colunas, e escrever
-// "Nao" ali seria a tela afirmando a analista uma recusa que a lojista nunca
-// deu. E o mesmo motivo de `wantsPresentation` ser anulavel no schema.
+// O caso que importa: nulo nao e "nao". Candidatura importada de planilha e toda
+// candidatura anterior a 12/11/2026 tem nulo nas tres colunas, e escrever "Nao"
+// ali seria a tela afirmando pra analista uma recusa que a lojista nunca deu. E o
+// mesmo motivo do wantsPresentation ser anulavel no schema.
 check(
   "ninguem perguntou vira travessao, nunca Nao",
   rotuloDeAgendamento({
@@ -108,7 +108,7 @@ check(
   }),
   { texto: "Não", confirmada: false },
 );
-// "Sim" sem data nao pode virar "Sim": afirmaria um compromisso sem hora.
+// "Sim" sem data nao pode virar "Sim", porque afirmaria compromisso sem hora.
 check(
   "disse sim e nao marcou hora nao afirma compromisso",
   rotuloDeAgendamento({
@@ -118,7 +118,7 @@ check(
   }),
   { texto: "Sem data", confirmada: false },
 );
-// Havendo data, ela e o fato — e a marca so aparece com `true`.
+// Havendo data, ela e o fato, e a marca so aparece com true.
 check(
   "agendada e ainda nao confirmada mostra a data sem marca",
   rotuloDeAgendamento({
@@ -157,14 +157,14 @@ check(
   { texto: "15/12/2026 às 14:00", confirmada: false },
 );
 
-// --- o que o card CONTA, e para quem -------------------------------------
-// O bloco de contato da ficha ja some para quem nao e da ferramenta de atacado
-// (decisao 17 tira o FINANCEIRO). Mas o TITULO e as NOTAS do card carregam os
-// MESMOS dois dados — o nome da lojista e o WhatsApp dela, escritos por
-// `textosDaApresentacao` — e chegavam sem nenhuma guarda. Sem esta regra o
-// perfil excluido da ferramenta via o telefone da lojista um clique adiante,
-// na caixa de notas da ficha: a guarda do contato mudava o vazamento de lugar
-// em vez de fecha-lo.
+// --- o que o card conta, e pra quem --------------------------------------
+// O bloco de contato da ficha ja some pra quem nao e da ferramenta de atacado,
+// porque a decisao 17 tira o Financeiro. Mas o titulo e as notas do card carregam
+// os mesmos dois dados, o nome da lojista e o WhatsApp dela, escritos pelo
+// textosDaApresentacao, e chegavam sem guarda nenhuma. Sem esta regra o perfil
+// excluido da ferramenta via o telefone da lojista um clique adiante, na caixa de
+// notas da ficha: a guarda do contato mudava o vazamento de lugar em vez de
+// fechar ele.
 const CARD = {
   title: "Apresentação — Ana Souza",
   notes: "Disponibilidade informada pela lojista na candidatura OKEY.\nWhatsApp: (85) 99605-4848",
@@ -179,8 +179,8 @@ check(
   textoDoCardPara(CARD, false, false),
   CARD,
 );
-// O compromisso continua visivel na agenda: ela tem uma apresentacao naquela
-// hora e precisa saber. O que sai e quem e a lojista e como falar com ela.
+// O compromisso continua visivel na agenda: ela tem uma apresentacao naquela hora
+// e precisa saber. O que sai e quem e a lojista e como falar com ela.
 check(
   "fora da ferramenta: sobra o compromisso, sai a lojista",
   textoDoCardPara(CARD, true, false),
@@ -193,14 +193,14 @@ check(
   { title: "Apresentação de atacado", notes: null },
 );
 
-// --- quem leu censurado nao pode ESCREVER ---------------------------------
-// A censura da leitura virou um buraco de PERDA DE DADO: o formulario da ficha
-// e semeado com o que a tela mostra, entao, censurado, um clique em Salvar
-// gravava o titulo neutro e a nota vazia POR CIMA do nome e do WhatsApp da
-// lojista — para todo mundo, inclusive para a Gestao e para a proxima dona.
-// Antes da censura o mesmo clique era ida e volta inofensiva. A mesma regra
-// decide as duas coisas, de proposito: ler censurado e nao poder escrever sao
-// o mesmo fato, e duas funcoes separadas divergiriam na primeira correcao.
+// --- quem leu censurado nao pode escrever ---------------------------------
+// A censura da leitura virou um buraco de perda de dado: o formulario da ficha e
+// semeado com o que a tela mostra, entao, censurado, um clique em Salvar gravava o
+// titulo neutro e a nota vazia por cima do nome e do WhatsApp da lojista, pra todo
+// mundo, inclusive pra Gestao e pra proxima dona. Antes da censura o mesmo clique
+// era ida e volta inofensiva. A mesma regra decide as duas coisas, de proposito:
+// ler censurado e nao poder escrever sao o mesmo fato, e duas funcoes separadas
+// divergiriam na primeira correcao.
 check("da ferramenta: escreve", cardFoiCensurado(true, true), false);
 check("card que nao e de candidatura: escreve", cardFoiCensurado(false, false), false);
 check("fora da ferramenta, card de candidatura: NAO escreve", cardFoiCensurado(true, false), true);
@@ -219,19 +219,20 @@ for (const [deCandidatura, daFerramenta] of [
   );
 }
 
-// --- apagar a HORA de uma apresentacao nao e remarcar ---------------------
-// O campo Inicio fica EDITAVEL no card censurado de proposito — o aviso promete
-// que "o dia, a hora e a categoria continuam seus". Trocar a hora e remarcar e
-// esta certo. APAGAR e outra coisa: o indice unico parcial que impede duas
-// apresentacoes da mesma vendedora no mesmo horario e
-// (userId, scheduledOn, startTime) WHERE leadId IS NOT NULL, e no Postgres
-// nulos sao DISTINTOS num indice unico — com a hora nula a linha sai de baixo
-// da protecao. Pior: `intervaloDe` passa a tratar o card como "dia inteiro", o
-// formulario publico volta a oferecer aquela hora, e `WholesaleLead.presentationAt`
-// continua dizendo 14:30. Duas lojistas no mesmo horario, sem nenhum aviso.
+// --- apagar a hora de uma apresentacao nao e remarcar ---------------------
+// O campo Inicio fica editavel no card censurado de proposito, porque o aviso
+// promete que "o dia, a hora e a categoria continuam seus". Trocar a hora e
+// remarcar e esta certo. Apagar e outra coisa: o indice unico parcial que impede
+// duas apresentacoes da mesma vendedora no mesmo horario e
+// (userId, scheduledOn, startTime) WHERE leadId IS NOT NULL, e no Postgres nulos
+// sao distintos num indice unico, entao com a hora nula a linha sai de baixo da
+// protecao. Pior: o intervaloDe passa a tratar o card como "dia inteiro", o
+// formulario publico volta a oferecer aquela hora, e
+// WholesaleLead.presentationAt continua dizendo 14:30. Duas lojistas no mesmo
+// horario, sem aviso nenhum.
 //
-// `undefined` NAO e perda: e a coluna que o cliente nao mandou, e o veto do
-// card censurado depende exatamente disso. So o `null` — a pessoa apagou — e
+// undefined nao e perda: e a coluna que o cliente nao mandou, e o veto do card
+// censurado depende exatamente disso. So o null, que e a pessoa ter apagado, e
 // recusado.
 check("apagou a hora de uma apresentacao: recusa", apresentacaoPerdeuOHorario(true, null), true);
 check("trocou a hora de uma apresentacao: passa", apresentacaoPerdeuOHorario(true, "09:30"), false);

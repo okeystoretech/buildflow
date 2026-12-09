@@ -1,9 +1,9 @@
 /**
  * Checagem da retenção das candidaturas (LGPD Art. 16).
  *
- * Confere a ARITMÉTICA e a FRONTEIRA, que é o que se pode conferir sem banco:
+ * Confiro a aritmética e a fronteira, que é o que dá para conferir sem banco.
  * `expurgarCandidaturasVencidas` fala com o Prisma e não entra aqui. O que
- * importa travar é o cálculo do limite e o sentido da comparação — um erro de
+ * importa travar é o cálculo do limite e o sentido da comparação: um erro de
  * sinal apaga tudo, e um `<=` no lugar de `<` apaga um dia antes do prometido.
  *
  * Rode com: npx tsx scripts/checks/wholesale-retention.ts
@@ -27,8 +27,8 @@ const agora = new Date("2026-10-16T12:00:00.000Z");
 
 check("o prazo e de 90 dias", RETENCAO_DIAS, 90);
 
-// O limite fica 90 dias ATRAS de agora. Sinal invertido poria o limite no
-// futuro, e aí TODA candidatura estaria vencida — o expurgo apagaria a base.
+// O limite fica 90 dias atras de agora. Sinal invertido poria o limite no
+// futuro, e aí toda candidatura estaria vencida: o expurgo apagaria a base.
 const limite = limiteDeRetencao(agora);
 check("o limite fica no passado", limite.getTime() < agora.getTime(), true);
 check("o limite fica 90 dias atras", agora.getTime() - limite.getTime(), 90 * DIA);
@@ -56,7 +56,7 @@ check(
   limite.getTime(),
 );
 
-// O numero que a PAGINA promete e o mesmo que o job usa. Esta e a razao de o
+// O numero que a pagina promete e o mesmo que o job usa. Esta e a razao de o
 // aviso do rodape ler `privacidade.retencaoDias` em vez de trazer "90" escrito.
 for (const marca of ["OKEY", "LOV_CLUB"] as const) {
   check(
@@ -67,13 +67,13 @@ for (const marca of ["OKEY", "LOV_CLUB"] as const) {
 }
 
 
-// --- QUEM O PRAZO ALCANÇA (decisão do dono, 12/11/2026) --------------------
+// --- quem o prazo alcança (decisão do dono, 12/11/2026) --------------------
 // Os 90 dias valem para quem preencheu a LP. A candidatura carregada da
 // planilha antiga não passou por lá e não tem essa promessa.
 //
 // Por que isto é uma checagem e não só um comentário: planilha histórica é,
-// por definição, de mais de 90 dias. Enquanto o recorte não existia, TODA
-// linha importada nascia vencida e sumia — com as fotos — na passada seguinte
+// por definição, de mais de 90 dias. Enquanto o recorte não existia, toda
+// linha importada nascia vencida e sumia, com as fotos, na passada seguinte
 // do expurgo. A Gestão importava e, na volta, encontrava a tela como antes.
 // Uma cláusula apagada aqui num refactor repõe exatamente esse defeito, e ele
 // é silencioso: ninguém reporta dado que desapareceu, só reimporta.

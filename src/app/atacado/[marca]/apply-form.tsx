@@ -17,29 +17,29 @@ import {
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 /**
- * Formulário público de candidatura (18 campos, todos obrigatórios: decisão 20).
+ * Formulário público de candidatura: 18 campos, todos obrigatórios (decisão 20).
  *
- * EM QUATRO ETAPAS, uma por seção da planilha. O motivo é de conversão, não de
+ * Em quatro etapas, uma por seção da planilha. O motivo é conversão, não
  * estética: dezoito campos obrigatórios numa rolagem só anunciam o tamanho do
- * compromisso antes de a lojista ter investido nada, e cada etapa é conferida
- * NO NAVEGADOR antes de avançar — assim ela nunca chega ao fim para descobrir
- * um erro do começo, num fluxo onde não existe canal de resposta (decisão 7).
+ * compromisso antes da lojista ter investido nada. Cada etapa é conferida no
+ * navegador antes de avançar, então ela nunca chega ao fim pra descobrir um erro
+ * do começo, num fluxo onde não existe canal de resposta (decisão 7).
  *
- * Só a etapa corrente é renderizada. Isso é deliberado: com as outras escondidas
- * por CSS, a validação nativa do navegador tentaria focar um campo invisível no
- * envio e falharia com "not focusable". As respostas já digitadas vivem em
- * `campos` (estado), então nada se perde ao ir e voltar.
+ * Só a etapa corrente é renderizada, e isso é de propósito. Com as outras
+ * escondidas por CSS, a validação nativa do navegador tentaria focar um campo
+ * invisível no envio e falharia com "not focusable". As respostas já digitadas
+ * vivem no estado campos, então nada se perde ao ir e voltar.
  *
- * Os textos de ERRO de campo vêm da Server Action e são exibidos como chegam:
- * uma segunda lista de mensagens aqui divergiria da do servidor. As únicas
- * mensagens daqui são as de falhas que acontecem no navegador (imagem ilegível,
- * foto pesada, rede).
+ * Os textos de erro de campo vêm da Server Action e aparecem como chegam. Uma
+ * segunda lista de mensagens aqui divergiria da do servidor. As únicas
+ * mensagens daqui são de falhas que acontecem no navegador: imagem ilegível,
+ * foto pesada, rede.
  */
 
-// Mesmo teto por imagem da action (MAX_FOTO_MB). Conferido aqui para que a
-// lojista saiba QUAL foto reduzir: duas fotos acima disso estouram o corpo de
-// 12mb do Next ANTES da action rodar, e a falha chegaria como erro opaco de rede
-// no fim de 18 campos.
+// Mesmo teto por imagem da action, o MAX_FOTO_MB. Conferido aqui pra lojista
+// saber qual foto reduzir: duas fotos acima disso estouram o corpo de 12mb do
+// Next antes da action rodar, e a falha chegaria como erro opaco de rede no fim
+// de 18 campos.
 const MAX_FOTO_BYTES = 4 * 1024 * 1024;
 
 // Títulos das quatro seções, literais da planilha.
@@ -51,9 +51,9 @@ const ETAPAS = [
 ] as const;
 const TOTAL_ETAPAS = ETAPAS.length;
 
-// Opções derivadas das tuplas do validador: valor novo no servidor sem rótulo
-// aqui deixa de compilar (Record exige todas as chaves), e valor que o servidor
-// não aceita não tem como ser enviado.
+// Opções derivadas das tuplas do validador. Valor novo no servidor sem rótulo
+// aqui deixa de compilar, porque o Record exige todas as chaves, e valor que o
+// servidor não aceita não tem como ser enviado.
 const ROTULOS_ATENDIMENTO: Record<(typeof SERVICE_MODELS)[number], string> = {
   LOJA_FISICA: "Loja física",
   LOJA_ONLINE: "Loja online",
@@ -84,16 +84,17 @@ const OPCOES_INVESTIMENTO = INVESTMENT_BANDS.map((v) => ({
   rotulo: ROTULOS_INVESTIMENTO[v],
 }));
 
-// "sim"/"nao" explícitos: vazio é recusa no servidor, não "não" (decisão 20), e
-// só um par de radios distingue "não quero visita" de "não respondi".
-// Servem às DUAS perguntas de sim/não da etapa 3 — daí o nome genérico.
+// "sim" e "nao" explícitos: vazio é recusa no servidor, não é "não" (decisão
+// 20), e só um par de radios distingue "não quero visita" de "não respondi".
+// Servem às duas perguntas de sim ou não da etapa 3, daí o nome genérico.
 const OPCOES_SIM_NAO = [
   { valor: "sim", rotulo: "Sim" },
   { valor: "nao", rotulo: "Não" },
 ] as const;
 
 // Tipado pela união que o validador exporta: chave com nome trocado ou faltando
-// não compila (o envio não tem outra rede, nenhum script alcança este componente).
+// não compila. O envio não tem outra rede, e script nenhum alcança este
+// componente.
 const CAMPOS_VAZIOS: Record<CampoEsperado, string> = {
   contactName: "",
   email: "",
@@ -143,50 +144,51 @@ export function ApplyForm({
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
-  // Encolher foto grande no celular leva segundos: enviar nesse intervalo diria
+  // Encolher foto grande no celular leva segundos. Enviar nesse intervalo diria
   // "envie as imagens" com os dois arquivos já escolhidos.
   const [lendo, setLendo] = useState({ instagram: false, loja: false });
 
-  // Fixado na montagem: o servidor recusa envio com menos de 5s de página
-  // aberta (contenção contra robô). Uma pessoa real leva minutos.
+  // Fixado na montagem. O servidor recusa envio com menos de 5s de página
+  // aberta, que é contenção contra robô. Pessoa real leva minutos.
   //
-  // `performance.now()` e não `Date.now()`, e o que viaja é o TEMPO DECORRIDO e
-  // não um instante. Antes o cliente mandava `Date.now()` e o servidor fazia
-  // `Date.now() - openedAt` com o SEU relógio: um celular adiantado — comum, e
-  // nada que a lojista saiba diagnosticar — produzia diferença negativa, que é
-  // sempre menor que 5s, e ela **nunca conseguia enviar**, recebendo a recusa
-  // genérica depois de preencher 18 campos. Medindo de um lado só, não existe
-  // comparação entre relógios para errar. `performance.now()` é monotônico, então
-  // também não sofre ajuste de fuso ou de NTP no meio do preenchimento.
+  // performance.now() e não Date.now(), e o que viaja é o tempo decorrido, não
+  // um instante. Antes o cliente mandava Date.now() e o servidor fazia
+  // Date.now() - openedAt com o relógio dele. Um celular adiantado, que é comum
+  // e nada que a lojista saiba diagnosticar, produzia diferença negativa, que é
+  // sempre menor que 5s, e ela nunca conseguia enviar: levava a recusa genérica
+  // depois de preencher 18 campos. Medindo de um lado só, não existe comparação
+  // entre relógios pra errar. performance.now() é monotônico, então também não
+  // sofre ajuste de fuso nem de NTP no meio do preenchimento.
   const abertoEm = useRef(
     typeof performance !== "undefined" ? performance.now() : Date.now(),
   );
 
-  // Guarda de envio por ref: `enviando` (estado) só muda na próxima renderização,
-  // e dois toques antes dela passariam ambos. O custo seria cadastro duplicado
+  // Guarda de envio por ref. O estado enviando só muda na próxima renderização,
+  // e dois toques antes dela passariam os dois. O custo seria cadastro duplicado
   // na fila da analista, idêntico ao sinal de tentativa repetida.
   const enviandoRef = useRef(false);
 
-  // Número da seleção mais recente de cada upload: resultado de uma seleção que
-  // já foi substituída (ou apagada) é descartado ao chegar.
+  // Número da seleção mais recente de cada upload. Resultado de uma seleção que
+  // já foi substituída, ou apagada, é descartado quando chega.
   const selecao = useRef({ instagram: 0, loja: 0 });
   const inputLoja = useRef<HTMLInputElement>(null);
   const tituloSucesso = useRef<HTMLHeadingElement>(null);
   const painelEtapa = useRef<HTMLFieldSetElement>(null);
   const tituloEtapa = useRef<HTMLParagraphElement>(null);
-  // O efeito de foco abaixo roda TAMBÉM na montagem, e `etapa` nasce 1. Como o
-  // alvo do foco fica na última seção antes do rodapé, `focus()` rolava a página
+  // O efeito de foco abaixo roda também na montagem, e etapa nasce 1. Como o
+  // alvo do foco fica na última seção antes do rodapé, o focus() rolava a página
   // até lá: toda visitante que abrisse o link do WhatsApp caía direto nos 18
-  // campos, sem ver o herói, as métricas, os motivos nem o FAQ — exatamente a
-  // argumentação que o cadastro em etapas existe para que ela leia primeiro.
+  // campos, sem ver o herói, as métricas, os motivos nem o FAQ. Ou seja,
+  // exatamente a argumentação que o cadastro em etapas existe pra ela ler
+  // primeiro.
   const montou = useRef(false);
 
   useEffect(() => {
     if (!enviado) return;
-    // Foco no título: o formulário inteiro sumiu, e leitor de tela precisa ser
-    // levado à confirmação (role="status" sozinho nem sempre anuncia conteúdo
-    // que já nasce montado). O próprio focus() traz o título para a tela, e o
-    // scroll-margin-top de atacado.css lhe dá folga.
+    // Foco no título. O formulário inteiro sumiu, e leitor de tela precisa ser
+    // levado até a confirmação: role="status" sozinho nem sempre anuncia
+    // conteúdo que já nasce montado. O próprio focus() traz o título pra tela, e
+    // o scroll-margin-top do atacado.css dá folga.
     tituloSucesso.current?.focus();
   }, [enviado]);
 
@@ -195,12 +197,12 @@ export function ApplyForm({
   }
 
   /**
-   * As regras do SERVIDOR que a validação nativa não expressa, por campo.
+   * As regras do servidor que a validação nativa não expressa, por campo.
    *
-   * Mesmas funções puras que a action usa — importadas, não reescritas: duas
-   * cópias da regra de telefone divergiriam, e aí a etapa aprovaria o que o
-   * servidor recusa, que é o problema que isto existe para resolver.
-   * `ok` só é consultado com valor não vazio; o vazio é trabalho do `required`.
+   * Mesmas funções puras que a action usa, importadas e não reescritas. Duas
+   * cópias da regra de telefone divergem, e aí a etapa aprova o que o servidor
+   * recusa, que é justamente o problema que isto existe pra resolver. O ok só é
+   * consultado com valor não vazio: o vazio é trabalho do required.
    */
   const REGRAS_DA_ETAPA: Record<string, { ok: (v: string) => boolean; msg: string }> = {
     email: {
@@ -218,12 +220,12 @@ export function ApplyForm({
   };
 
   /**
-   * Confere SÓ a etapa visível, usando a validação nativa do navegador.
+   * Confere só a etapa visível, usando a validação nativa do navegador.
    *
    * Pergunta a cada controle do painel se ele está válido e aponta o primeiro
-   * que não está, com a mensagem e o balão do próprio navegador — que já vêm
-   * traduzidos e já sabem rolar até o campo. Não há regra duplicada aqui: o
-   * `required` está na marcação, e o veredito final continua sendo do servidor.
+   * que não está, com a mensagem e o balão do próprio navegador, que já vêm
+   * traduzidos e já sabem rolar até o campo. Não tem regra duplicada aqui: o
+   * required está na marcação, e o veredito final continua sendo do servidor.
    */
   function etapaValida(): boolean {
     const painel = painelEtapa.current;
@@ -232,16 +234,15 @@ export function ApplyForm({
       HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
     >("input, select, textarea");
     for (const controle of controles) {
-      // As três regras que o `required`/`type=` NÃO cobrem, aplicadas na etapa
-      // DONA do campo. Sem isto, elas só eram ditas pelo servidor: a lojista
-      // chegava à etapa 4, olhando o CNPJ, e lia "WhatsApp inválido. Informe o
-      // número com DDD." — sem saber a qual etapa voltar, num funil onde não
-      // existe canal de resposta. `type="tel"` não valida nada e o
-      // `type="email"` nativo aceita "ana@loja".
+      // As três regras que required e type= não cobrem, aplicadas na etapa dona
+      // do campo. Sem isto, só o servidor dizia: a lojista chegava na etapa 4,
+      // olhando o CNPJ, e lia "WhatsApp inválido. Informe o número com DDD." sem
+      // saber pra qual etapa voltar, num funil onde não existe canal de resposta.
+      // type="tel" não valida nada, e o type="email" nativo aceita "ana@loja".
       //
-      // Via `setCustomValidity`, e não um erro próprio: reusa o balão do
+      // Via setCustomValidity, e não um erro próprio: reusa o balão do
       // navegador, que já vem traduzido, já rola até o campo e já é o que as
-      // outras recusas desta etapa usam. A mesma mensagem do servidor, para a
+      // outras recusas desta etapa usam. A mesma mensagem do servidor, pra
       // lojista não ler duas redações do mesmo problema.
       const regra = REGRAS_DA_ETAPA[controle.name];
       if (regra) {
@@ -268,12 +269,12 @@ export function ApplyForm({
     setEtapa((e) => Math.max(1, e - 1));
   }
 
-  // Trocar de etapa leva o foco ao título dela: sem isso, quem usa teclado ou
+  // Trocar de etapa leva o foco pro título dela. Sem isso, quem usa teclado ou
   // leitor de tela continua com o foco num botão que acabou de mudar de função,
   // e nada anuncia que a etapa mudou.
   useEffect(() => {
-    // Na primeira passada não há troca de etapa a anunciar: só a página abrindo.
-    // Não usar `preventScroll` aqui — na troca de etapa o scroll é desejado.
+    // Na primeira passada não tem troca de etapa a anunciar, só a página
+    // abrindo. Sem preventScroll aqui: na troca de etapa o scroll é desejado.
     if (!montou.current) {
       montou.current = true;
       return;
@@ -282,18 +283,18 @@ export function ApplyForm({
     tituloEtapa.current?.focus();
   }, [etapa, enviado]);
 
-  // O rótulo do segundo upload MUDA com a resposta da pergunta 7 (decisão 21).
-  // Loja só online não tem espaço físico para fotografar; o campo continua
+  // O rótulo do segundo upload muda com a resposta da pergunta 7 (decisão 21).
+  // Loja só online não tem espaço físico pra fotografar. O campo continua
   // obrigatório, muda o que se pede.
   const pedeEspacoFisico = campos.serviceModel !== "LOJA_ONLINE";
   const rotuloLoja = pedeEspacoFisico
     ? "Compartilhe conosco uma foto do seu espaço físico:"
     : "Compartilhe conosco um print da sua loja online:";
 
-  // Trocar a pergunta 7 entre "Loja online" e o resto muda O QUE o segundo
+  // Trocar a pergunta 7 entre "Loja online" e o resto muda o que o segundo
   // upload pede (decisão 21). Uma foto já escolhida passaria a ser gravada com a
-  // rotulagem errada (foto de salão marcada como print de loja online), então é
-  // descartada, e a lojista é avisada para não parecer defeito.
+  // rotulagem errada, tipo foto de salão marcada como print de loja online.
+  // Então é descartada, e a lojista é avisada pra não parecer defeito.
   function trocarAtendimento(valor: string) {
     const passaAPedirFisico = valor !== "LOJA_ONLINE";
     if (passaAPedirFisico !== pedeEspacoFisico && (storeImage || lendo.loja)) {
@@ -315,12 +316,12 @@ export function ApplyForm({
     const file = input.files?.[0];
     const id = ++selecao.current[qual];
     if (!file) {
-      // CANCELAR o seletor não pode apagar a foto já aceita. Vários navegadores
-      // (e a WebView do Android em particular) disparam `change` com lista vazia
-      // quando a pessoa fecha o seletor sem escolher nada: limpar o estado antes
+      // Cancelar o seletor não pode apagar a foto já aceita. Vários navegadores,
+      // e a WebView do Android em especial, disparam change com lista vazia
+      // quando a pessoa fecha o seletor sem escolher nada. Limpar o estado antes
       // desta checagem fazia a linha "Imagem pronta" desaparecer e o campo voltar
-      // a `required`, sem mensagem nenhuma, depois de ela já ter enviado a foto
-      // certa. O estado só é descartado quando há arquivo novo para substituí-lo.
+      // a required, sem mensagem nenhuma, depois dela já ter enviado a foto
+      // certa. O estado só é descartado quando tem arquivo novo pra substituir.
       setLendo((l) => ({ ...l, [qual]: false }));
       return;
     }
@@ -334,20 +335,20 @@ export function ApplyForm({
     setLendo((l) => ({ ...l, [qual]: false }));
 
     if (r.error !== undefined) {
-      // Texto do próprio client-image (tipo não aceito, acima de 25MB, ilegível):
-      // causas diferentes pedem ações diferentes, então não são fundidas.
+      // Texto do próprio client-image (tipo não aceito, acima de 25MB,
+      // ilegível). Causas diferentes pedem ações diferentes, então não junto.
       avisar(r.error);
-      // Limpa o input: o `required` nativo volta a apontar o campo, em vez de
+      // Limpa o input: o required nativo volta a apontar o campo, em vez de
       // deixar um arquivo "escolhido" que não foi aceito.
       input.value = "";
       return;
     }
     if (bytesDoDataUrl(r.base64) > MAX_FOTO_BYTES) {
-      // Review Focus 5: HEIC de iPhone. client-image tenta decodificar HEIC e só
-      // devolve o original quando a decodificação falha; um HEIC que AINDA passa
-      // do teto é esse caso. Abrir a foto, Editar e salvar faz o iOS regravá-la
-      // como JPEG, por isso a instrução funciona. Sem isso, com TUDO obrigatório
-      // (decisão 20), ela ficaria presa sem saída.
+      // HEIC de iPhone. O client-image tenta decodificar HEIC e só devolve o
+      // original quando a decodificação falha, e um HEIC que ainda passa do teto
+      // é esse caso. Abrir a foto, Editar e salvar faz o iOS regravar como JPEG,
+      // e é por isso que a instrução funciona. Sem ela, com tudo obrigatório
+      // (decisão 20), a lojista ficava presa sem saída.
       const ehHeic = file.type === "image/heic" || file.type === "image/heif";
       avisar(
         ehHeic
@@ -365,7 +366,7 @@ export function ApplyForm({
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     // Enter num campo de texto envia o formulário. Antes da última etapa isso
-    // significa "avançar", não "enviar pela metade".
+    // quer dizer "avançar", não "enviar pela metade".
     if (etapa < TOTAL_ETAPAS) {
       avancar();
       return;
@@ -377,8 +378,8 @@ export function ApplyForm({
       setErro("Envie as duas imagens pedidas antes de enviar o cadastro.");
       return;
     }
-    // Conferência do PAR, depois de encolher e antes de enviar: é aqui, e não
-    // dentro do Next, que a recusa pode dizer qual foto reduzir.
+    // Conferência do par, depois de encolher e antes de enviar. É aqui, e não
+    // dentro do Next, que a recusa consegue dizer qual foto reduzir.
     const pesada =
       bytesDoDataUrl(instagramImage) > MAX_FOTO_BYTES
         ? "do perfil do Instagram"
@@ -416,8 +417,8 @@ export function ApplyForm({
         setErro(res.error);
       }
     } catch {
-      // Falha de transporte (rede caiu, corpo recusado antes da action). Os
-      // campos continuam preenchidos: ela só precisa tentar de novo.
+      // Falha de transporte: rede caiu, ou o corpo foi recusado antes da
+      // action. Os campos continuam preenchidos, ela só tenta de novo.
       setErro("Não foi possível enviar agora. Confira a conexão e tente novamente.");
     } finally {
       enviandoRef.current = false;
@@ -425,7 +426,8 @@ export function ApplyForm({
     }
   }
 
-  // Sem prometer prazo nem canal de resposta: não há canal automático (decisão 7).
+  // Sem prometer prazo nem canal de resposta, porque canal automático não
+  // existe (decisão 7).
   if (enviado) {
     return (
       <div className="placa-form" role="status">
@@ -441,11 +443,11 @@ export function ApplyForm({
   }
 
   const preparandoImagem = lendo.instagram || lendo.loja;
-  // `etapa - 1`: progresso é o que ela CONCLUIU, não a etapa em que está. Com
-  // `etapa / TOTAL` a barra anunciava "25% concluído" antes de ela escrever uma
-  // letra, e nunca chegava a 100% — na última etapa marcava 100% com o
-  // formulário ainda por enviar. A fração agora vai de 0 a 1 de verdade, e
-  // "Etapa 1 de 4" ao lado continua dizendo onde ela está.
+  // etapa - 1, porque progresso é o que ela concluiu e não a etapa em que está.
+  // Com etapa / total a barra anunciava "25% concluído" antes dela escrever uma
+  // letra, e nunca chegava a 100%: na última etapa marcava 100% com o formulário
+  // ainda por enviar. A fração agora vai de 0 a 1 de verdade, e o "Etapa 1 de 4"
+  // ao lado continua dizendo onde ela está.
   const pct = Math.round(((etapa - 1) / TOTAL_ETAPAS) * 100);
 
   return (
@@ -463,9 +465,9 @@ export function ApplyForm({
       </div>
 
       <form onSubmit={enviar} className="relative">
-        {/* Honeypot: invisível e fora do alcance de leitor de tela e de Tab. Robô
-            preenche tudo o que encontra; pessoa nunca vê este campo. Fica fora
-            do painel da etapa de propósito, para sobreviver à troca de etapa. */}
+        {/* Honeypot: invisível e fora do alcance de leitor de tela e de Tab.
+            Robô preenche tudo o que encontra, pessoa nunca vê este campo. Fica
+            fora do painel da etapa de propósito, pra sobreviver à troca. */}
         <input
           name="confirmacao"
           tabIndex={-1}
@@ -562,7 +564,7 @@ export function ApplyForm({
                 valor={campos.serviceModel}
                 onChange={trocarAtendimento}
               />
-              {/* "Outro" revela o texto e o torna obrigatório (decisão 22). */}
+              {/* "Outro" revela o texto e torna ele obrigatório (decisão 22). */}
               {campos.serviceModel === "OUTRO" && (
                 <Campo
                   campo="serviceModelOther"
@@ -672,11 +674,11 @@ export function ApplyForm({
                 onChange={(v) => definir("wantsVisit", v)}
               />
 
-              {/* A data só é PEDIDA no "sim", e some no "não" — mesmo padrão dos
-                  dois campos de "Outro" desta etapa. O `definir` abaixo limpa a
-                  data ao trocar para "não": sem isso, a lojista que escolhe uma
+              {/* A data só é pedida no "sim" e some no "não", mesmo padrão dos
+                  dois campos de "Outro" desta etapa. O definir abaixo limpa a
+                  data ao trocar pra "não". Sem isso, a lojista que escolhe uma
                   data, muda de ideia e responde "não" mandaria a data velha, e o
-                  campo escondido continuaria `required` travando a etapa num
+                  campo escondido continuaria required travando a etapa num
                   controle que ela não vê. */}
               <GrupoRadio
                 nome="wantsPresentation"
@@ -694,9 +696,9 @@ export function ApplyForm({
                   onChange={(v) => definir("presentationAt", v)}
                   referralCode={referralCode}
                 >
-                  {/* A volta se a agenda nao puder ser lida. O campo cru aceita
-                      qualquer instante, e e o servidor que recusa — mas e melhor
-                      que parar de aceitar candidatura. */}
+                  {/* A volta se a agenda não puder ser lida. O campo cru aceita
+                      qualquer instante, e quem recusa é o servidor. Feio, mas
+                      melhor que parar de aceitar candidatura. */}
                   <Campo
                     campo="presentationAt"
                     rotulo="Qual data e horário?"
@@ -712,11 +714,11 @@ export function ApplyForm({
 
           {etapa === 4 && (
             <>
-              {/* Na planilha a explicação vem entre parênteses, dentro da própria
-                  pergunta. Na tela ela é parágrafo à parte por ritmo visual — mas
-                  sem `aria-describedby` quem usa leitor de tela ouvia só a pergunta.
-                  O texto não pode entrar no `rotulo`: o rótulo é o nome do campo nas
-                  recusas do servidor (`Preencha o campo "…"`). */}
+              {/* Na planilha a explicação vem entre parênteses, dentro da
+                  própria pergunta. Na tela ela é parágrafo à parte por ritmo
+                  visual, mas sem aria-describedby quem usa leitor de tela ouvia
+                  só a pergunta. O texto não pode entrar no rotulo: o rótulo é o
+                  nome do campo nas recusas do servidor. */}
               <Campo
                 campo="cnpj"
                 rotulo="Para finalizarmos, informe o CNPJ da sua empresa:"
@@ -773,23 +775,23 @@ export function ApplyForm({
   );
 }
 
-/** Todo nome de campo do formulário: os 18 do validador mais os dois uploads. */
+/** Todo nome de campo do formulário: os 18 do validador e os dois uploads. */
 type NomeDeCampo = CampoEsperado | "instagramImage" | "storeImage";
 
 /**
  * Rótulo visível mais o controle que ele nomeia.
  *
- * `campo` serve de `htmlFor` E de `id`/`name` do controle, numa variável só:
- * era aqui que a repetição de doze blocos podia soltar o rótulo do campo sem
- * que nada reclamasse. Usado direto quando o controle não é um <input> de
- * texto (o <textarea> da trajetória e o <select> de UF).
+ * O campo serve de htmlFor e de id e name do controle, numa variável só. Era
+ * aqui que a repetição de doze blocos podia soltar o rótulo do campo sem nada
+ * reclamar. Usado direto quando o controle não é um <input> de texto, que é o
+ * caso do <textarea> da trajetória e do <select> de UF.
  *
- * `children` é FUNÇÃO e não nó: recebendo nó pronto, os dois pontos de uso
- * escreveriam `id="story" name="story"` por conta própria, independentes do
- * `campo` que virou o `htmlFor` — exatamente o defeito que este componente
- * existe para tornar impossível. Como função, o nome chega de um lugar só.
- * Genérico em T para que o ponto de uso receba o literal ("story") e não a
- * união inteira, e possa passá-lo a `definir`, que exige `CampoEsperado`.
+ * children é função e não nó. Recebendo nó pronto, os dois pontos de uso
+ * escreveriam id="story" name="story" por conta própria, independentes do campo
+ * que virou o htmlFor: exatamente o defeito que este componente existe pra
+ * tornar impossível. Como função, o nome chega de um lugar só. Genérico em T pro
+ * ponto de uso receber o literal ("story") e não a união inteira, e poder passar
+ * pro definir, que exige CampoEsperado.
  */
 function Bloco<T extends NomeDeCampo>({
   campo,
@@ -811,26 +813,25 @@ function Bloco<T extends NomeDeCampo>({
 }
 
 /**
- * Par rótulo + <input> de texto — doze dos dezoito campos.
+ * Par rótulo e <input> de texto, que é o caso de doze dos dezoito campos.
  *
- * `campo` é tipado pela união que o validador exporta: nome que o servidor não
- * espera não compila. `required` é obrigatoriedade de verdade por duas vias:
- * está FORA do que `resto` aceita (`Omit` inclui "required", então
- * `required={false}` não compila) e é escrito DEPOIS de `{...resto}` (então
- * nem por `as any` dá para desligar). Todos os 18 campos são obrigatórios
- * (decisão 20).
+ * O campo é tipado pela união que o validador exporta: nome que o servidor não
+ * espera não compila. O required é obrigatoriedade de verdade por duas vias:
+ * está fora do que resto aceita (o Omit inclui "required", então
+ * required={false} não compila) e é escrito depois do {...resto}, então nem com
+ * as any dá pra desligar. Todos os 18 campos são obrigatórios (decisão 20).
  *
- * `maxLength` vem de fora porque o teto é por campo e é o MESMO do servidor:
- * sem ele, ela escreve 300 caracteres onde cabem 200 e descobre no envio, com
- * uma mensagem que nomeia o campo pelo nome interno dele.
+ * maxLength vem de fora porque o teto é por campo e é o mesmo do servidor. Sem
+ * ele, ela escreve 300 caracteres onde cabem 200 e descobre no envio, numa
+ * mensagem que chama o campo pelo nome interno dele.
  */
 /**
- * "Agora" no formato que o `datetime-local` entende, para o atributo `min`.
+ * "Agora" no formato que o datetime-local entende, pro atributo min.
  *
- * Existe para a recusa de data passada chegar no BALÃO DO NAVEGADOR, na etapa
- * dona do campo, e não como texto do servidor depois da etapa 4 — é a mesma
- * razão de `REGRAS_DA_ETAPA` logo abaixo. O relógio aqui é o do celular dela;
- * quem decide de verdade é `validarApresentacao`, no servidor.
+ * Existe pra recusa de data passada chegar no balão do navegador, na etapa dona
+ * do campo, e não como texto do servidor depois da etapa 4. É a mesma razão do
+ * REGRAS_DA_ETAPA logo abaixo. O relógio aqui é o do celular dela. Quem decide
+ * de verdade é o validarApresentacao, no servidor.
  */
 function agoraParaCampo(): string {
   const d = new Date();
@@ -871,21 +872,21 @@ function Campo({
 }
 
 /**
- * Campo de imagem, dono do id da sua própria mensagem de erro.
+ * Campo de imagem, dono do id da própria mensagem de erro dele.
  *
- * O `aria-describedby` e o `id` do parágrafo de erro saem da MESMA variável:
- * nos dois blocos quase idênticos de antes, errar um dos dois ids deixava a
- * mensagem invisível para leitor de tela sem quebrar nada visível.
+ * O aria-describedby e o id do parágrafo de erro saem da mesma variável. Nos
+ * dois blocos quase idênticos de antes, errar um dos dois ids deixava a mensagem
+ * invisível pro leitor de tela sem quebrar nada visível.
  *
- * `required` é condicionado a `jaTem` — e isto é consequência direta das quatro
- * etapas. Ao voltar para a etapa 2, o <input type="file"> é remontado VAZIO,
- * porque seleção de arquivo vive no DOM e não em estado do React; a imagem em
- * si continua guardada (já encolhida) no estado do formulário. Mantê-lo
- * `required` aqui travaria a etapa pedindo de novo um arquivo que já temos. O
- * par continua obrigatório: `enviar` recusa sem as duas imagens.
+ * O required é condicionado ao jaTem, e isso é consequência direta das quatro
+ * etapas. Ao voltar pra etapa 2, o <input type="file"> é remontado vazio, porque
+ * seleção de arquivo vive no DOM e não em estado do React. A imagem em si
+ * continua guardada, já encolhida, no estado do formulário. Manter required aqui
+ * travaria a etapa pedindo de novo um arquivo que eu já tenho. O par continua
+ * obrigatório: o enviar recusa sem as duas imagens.
  *
- * `inputRef` é opcional porque só o segundo upload precisa de ref — a foto é
- * descartada quando a pergunta 7 muda (decisão 21) e o input nativo tem de ser
+ * O inputRef é opcional porque só o segundo upload precisa de ref: a foto é
+ * descartada quando a pergunta 7 muda (decisão 21), e o input nativo tem que ser
  * esvaziado junto.
  */
 function CampoImagem({
@@ -943,14 +944,14 @@ function CampoImagem({
 }
 
 /**
- * Pergunta de alternativa como radios dentro de <fieldset>: no celular o radio
- * mostra as opções sem abrir painel, e o `<legend>` dá o nome do grupo ao leitor
+ * Pergunta de alternativa como radios dentro de <fieldset>. No celular o radio
+ * mostra as opções sem abrir painel, e o <legend> dá o nome do grupo pro leitor
  * de tela.
  *
- * As opções chegam prontas das tuplas que o validador exporta (SERVICE_MODELS,
- * FOUND_US, INVESTMENT_BANDS); este componente não conhece valor nenhum. Cada
+ * As opções chegam prontas das tuplas que o validador exporta: SERVICE_MODELS,
+ * FOUND_US, INVESTMENT_BANDS. Este componente não conhece valor nenhum. Cada
  * opção é uma placa clicável de alvo generoso, com a borda inteira respondendo
- * ao toque — não só o círculo do radio.
+ * ao toque, não só o círculo do radio.
  */
 function GrupoRadio({
   nome,

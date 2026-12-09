@@ -1,9 +1,9 @@
 // Checagem de acesso e de transição de status da Análise de Clientes.
 // Rodar com: npx tsx scripts/checks/wholesale-permissions.ts
 //
-// O que está em jogo: quem pode ver e decidir sobre a candidatura de um
-// negócio real, e se um veredito pode ficar sem motivo. A limpeza de campo
-// órfão também vive aqui — sem ela a tela mostra um motivo que não vale mais.
+// Quem pode ver uma candidatura de negócio real, quem pode decidir sobre ela, e
+// se um veredito pode ficar sem motivo. A limpeza de campo órfão também
+// vive aqui, porque sem ela a tela mostra um motivo que não vale mais.
 import { WholesaleLeadStatus } from "@prisma/client";
 import {
   canSeeLead,
@@ -35,8 +35,8 @@ const financeiro: WholesaleActor = { userId: "u4", role: "FINANCEIRO", salesMode
 check("VENDAS+ATACADO usa", canUseWholesaleTool(atacado), true);
 check("VENDAS+VAREJO não usa", canUseWholesaleTool(varejo), false);
 check("GESTAO usa", canUseWholesaleTool(gestao), true);
-// FINANCEIRO fica fora apesar da paridade que permissions.ts dá em PEDIDOS:
-// candidatura a revenda não é pedido (decisão 17).
+// O Financeiro fica fora apesar da paridade que o permissions.ts dá em pedidos,
+// porque candidatura a revenda não é pedido (decisão 17).
 check("FINANCEIRO não usa", canUseWholesaleTool(financeiro), false);
 
 // --- escopo ---
@@ -82,30 +82,29 @@ check(
 );
 
 // --- COMPROU saiu do eixo do status -----------------------------------------
-// Era o quinto status, e a única transição com origem restrita. Virou eixo
-// próprio em 30/10/2026 (`resolvePurchase`, mais abaixo). O valor sobrou no
-// enum do Postgres como legado, para o diário histórico seguir verdadeiro, mas
-// `STATUS_VIVOS` não o lista — então pedi-lo como status é um pedido inválido
-// como qualquer outro.
+// Era o quinto status, e a única transição com origem restrita. Virou eixo próprio
+// em 30/10/2026, no resolvePurchase mais abaixo. O valor sobrou no enum do Postgres
+// como legado, pro diário histórico seguir verdadeiro, mas o STATUS_VIVOS não lista
+// ele, então pedir ele como status é pedido inválido como qualquer outro.
 //
-// Esta é a asserção que importa: um `?toStatus=COMPROU` montado à mão, ou uma
-// planilha antiga, NÃO pode voltar a escrever o valor legado na coluna de
+// Esta é a asserção que importa: um ?toStatus=COMPROU montado à mão, ou uma
+// planilha antiga, não pode voltar a escrever o valor legado na coluna de
 // status.
 check(
   "comprou como status: recusa (saiu do eixo)",
   resolveDecision({ toStatus: "COMPROU" }),
   { error: "Status inválido." },
 );
-// Nenhum status tem origem restrita agora, e é isso que permitiu a
-// `resolveDecision` voltar a ser função só da entrada — e a `decideLead`
-// deixar de reconferir dentro da transação.
+// Status nenhum tem origem restrita agora, e é isso que permitiu o resolveDecision
+// voltar a ser função só da entrada, e o decideLead deixar de reconferir dentro da
+// transação.
 check(
   "aprovar não depende da origem",
   resolveDecision({ toStatus: "APROVADO" }),
   { ok: true, rejectionCode: null, cautionReason: null },
 );
 
-// --- Review Focus 4: campo órfão na troca de veredito ---
+// --- foco 4 da revisão: campo órfão na troca de veredito ---
 check(
   "ao aprovar, código de reprovação anterior é apagado",
   resolveDecision({ toStatus: "APROVADO", rejectionCode: "11", cautionReason: "algo" }),
@@ -133,15 +132,14 @@ check(
 );
 
 // --- a premissa dos dois eixos ----------------------------------------------
-// `COMPROU` existe no enum do Postgres (para o diário histórico seguir
-// verdadeiro) e NÃO existe em `STATUS_VIVOS`. Esse par é o que sustenta o
-// desenho inteiro, e é frágil de um jeito específico: alguém "arrumando" a
-// lista para ficar igual ao enum reabriria o status como destino de escrita, e
-// aí `decideLead` voltaria a produzir o valor legado — em silêncio, porque o
-// Prisma aceita.
+// COMPROU existe no enum do Postgres, pro diário histórico seguir verdadeiro, e
+// não existe no STATUS_VIVOS. Esse par é o que sustenta o desenho inteiro, e é
+// frágil de um jeito específico: alguém "arrumando" a lista pra ficar igual ao enum
+// reabriria o status como destino de escrita, e aí o decideLead voltaria a produzir
+// o valor legado, em silêncio, porque o Prisma aceita.
 //
-// A cura em `wholesale-compra.ts` existe para o caso de o valor REAPARECER. Se
-// esta asserção cair, não é a cura que está errada: é a lista.
+// A cura no wholesale-compra.ts existe pro caso do valor reaparecer. Se esta
+// asserção cair, não é a cura que está errada: é a lista.
 check("STATUS_VIVOS tem exatamente os quatro status vivos", [...STATUS_VIVOS], [
   "EM_ANALISE",
   "APROVADO",
@@ -156,15 +154,15 @@ check(
   ],
   [false, true],
 );
-// Os dois enums têm um valor de MESMO NOME em eixos diferentes, e é por isso
-// que `resolvePurchase` e `resolveDecision` não podem compartilhar validador.
+// Os dois enums têm um valor de mesmo nome em eixos diferentes, e é por isso que
+// resolvePurchase e resolveDecision não podem compartilhar validador.
 check("COMPROU é estado de compra válido", (PURCHASE_STATES as readonly string[]).includes("COMPROU"), true);
 
 // --- resolvePurchase: o eixo de compra --------------------------------------
-// A invariante que `resolveDecision` guardava enquanto COMPROU era status, no
-// lugar novo. Conferida aqui porque esconder o dropdown na linha não-aprovada é
-// conveniência, não controle: o `purchaseState` chega do navegador e pode vir
-// montado à mão.
+// A invariante que o resolveDecision guardava enquanto COMPROU era status, no lugar
+// novo. Conferida aqui porque esconder o dropdown na linha não-aprovada é
+// conveniência, não controle: o purchaseState chega do navegador e pode vir montado
+// à mão.
 for (const estado of ["CADENCIA", "COMPROU", "NAO_COMPROU"] as const) {
   check(`compra ${estado} em aprovada: aceita`, resolvePurchase({ purchaseState: estado, status: "APROVADO" }), {
     ok: true,
@@ -192,17 +190,17 @@ check(
   resolvePurchase({ purchaseState: "", status: "APROVADO" }),
   { error: "Estado de compra inválido." },
 );
-// A ORDEM da conferência: estado inválido é reportado ANTES de olhar o status.
-// Invertida, a mensagem "só aprovada tem compra" contaria o status da
-// candidatura a quem mandou lixo no outro campo.
+// A ordem da conferência: estado inválido é reportado antes de olhar o status.
+// Invertida, a mensagem "só aprovada tem compra" contaria o status da candidatura
+// pra quem mandou lixo no outro campo.
 check(
   "estado inválido é reportado antes do status",
   resolvePurchase({ purchaseState: "TALVEZ", status: "REPROVADO" }),
   { error: "Estado de compra inválido." },
 );
-// O valor legado do enum de status NÃO é um estado de compra válido por
-// acidente de nome: "COMPROU" existe nos dois enums, e `resolvePurchase` só
-// conhece o do seu eixo.
+// O valor legado do enum de status não é um estado de compra válido por acidente
+// de nome: "COMPROU" existe nos dois enums, e o resolvePurchase só conhece o do
+// eixo dele.
 check(
   "status legado não vira estado de compra",
   resolvePurchase({ purchaseState: "APROVADO", status: "APROVADO" }),
@@ -210,8 +208,8 @@ check(
 );
 
 // --- quem troca a dona da candidatura ---
-// Trocar a dona NÃO segue quem pode decidir: decidir é o trabalho da
-// vendedora, trocar a dona redistribui trabalho e comissão entre duas pessoas.
+// Trocar a dona não segue quem pode decidir: decidir é o trabalho da vendedora, e
+// trocar a dona redistribui trabalho e comissão entre duas pessoas.
 check("gestão troca a dona", canChangeLeadSeller(gestao), true);
 check("vendedora de atacado não troca a dona", canChangeLeadSeller(atacado), false);
 check("vendedora de varejo não troca a dona", canChangeLeadSeller(varejo), false);

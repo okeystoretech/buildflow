@@ -7,17 +7,17 @@ import { shortName } from "@/lib/utils";
 import { DecisionModal, type DuplicateAlertView, type LeadAnswers } from "./decision-modal";
 
 /**
- * A FRONTEIRA DE CLIENTE da Análise de Clientes.
+ * A fronteira de cliente da Análise de Clientes.
  *
- * A página é Server Component (é lá que o escopo do ator é aplicado, no
- * WHERE), mas o modal precisa de estado e de `useTransition`. Este arquivo é
- * só essa fronteira: ele guarda o aberto/fechado e monta o modal. A substância
- * fica em `decision-modal.tsx` — aqui não há regra de negócio nenhuma.
+ * A página é Server Component, e é lá que o escopo do ator entra, no WHERE. Só
+ * que o modal precisa de estado e de `useTransition`. Este arquivo é só essa
+ * fronteira: guarda o aberto/fechado e monta o modal. A substância fica em
+ * `decision-modal.tsx`. Regra de negócio aqui, nenhuma.
  *
- * `DistribuirLeadSelect` vivia aqui e saiu em 17/10/2026: a distribuição manual
- * da Gestão foi substituída pelo rodízio automático (ver
- * src/lib/wholesale-rodizio.ts). O que restou é a ação de linha da FILA DA
- * GESTÃO, e está no mesmo arquivo pelo mesmo motivo: é a ação de uma linha da
+ * `DistribuirLeadSelect` vivia aqui e saiu em 17/10/2026: o rodízio automático
+ * substituiu a distribuição manual da Gestão (ver
+ * src/lib/wholesale-rodizio.ts). O que restou é a ação de linha da fila da
+ * Gestão, e está no mesmo arquivo pelo mesmo motivo: é ação de uma linha da
  * tabela e precisa de estado. Separar em outro arquivo só para ter dois
  * arquivos de uma fronteira cada não ajudaria quem for ler isto depois.
  */
@@ -35,17 +35,17 @@ export function LeadRowActions({
   /** Repassada ao modal: os destinos da troca de dona, só as ativas. */
   vendedorasAtivas: { id: string; name: string }[];
   /**
-   * O que abre o modal: o botão "Analisar" da coluna de ações, ou o NOME da
+   * O que abre o modal: o botão "Analisar" da coluna de ações, ou o nome da
    * candidata na própria linha.
    *
-   * Dois gatilhos no mesmo componente em vez de dois componentes: o que o nome
-   * precisa abrir é exatamente esta ficha — as 18 respostas, as fotos e o
+   * Dois gatilhos no mesmo componente em vez de dois componentes, porque o que
+   * o nome precisa abrir é exatamente esta ficha. As 18 respostas, as fotos e o
    * diário são o cadastro integral da candidata, e não há outro. Um segundo
    * componente duplicaria a montagem do modal para mostrar o mesmo conteúdo, e
    * os dois divergiriam na primeira mudança.
    *
-   * Aqui NÃO entra o `NomeDoCliente` de `customer-card-modal.tsx`: aquele abre
-   * o cadastro de `Customer`, que uma candidatura só tem DEPOIS de aprovada. A
+   * O `NomeDoCliente` de `customer-card-modal.tsx` não entra aqui: aquele abre
+   * o cadastro de `Customer`, que a candidatura só tem depois de aprovada. A
    * ficha da candidatura existe desde que ela chegou, e é mais completa.
    */
   gatilho?: "botao" | "nome";
@@ -93,7 +93,7 @@ export function LeadRowActions({
 /**
  * Distribuição de uma candidatura sem dono (decisão 14).
  *
- * O destino é escolhido numa lista de vendedoras de atacado ativas montada no
- * reconfere papel, escopo e `active`. A lista aqui é conveniência; a guarda é
- * a action.
+ * O destino sai de uma lista de vendedoras de atacado ativas. A action
+ * reconfere papel, escopo e `active`: a lista aqui é conveniência, a guarda é
+ * ela.
  */

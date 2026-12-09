@@ -39,17 +39,17 @@ import {
 import { TasksBoard, type TaskCard } from "./tasks-board";
 
 /**
- * O bloco "falar com a lojista" de um card, ou `null` se ele não é de
+ * O bloco de "falar com a lojista" do card. Null se o card não for de
  * candidatura.
  *
- * MONTADO NO SERVIDOR porque metade dele é segredo de outra tela: o telefone
- * cru da lojista e o caminho do vídeo não precisam viajar para o navegador em
- * forma bruta, e a mensagem do WhatsApp usa o fuso do negócio — montá-la no
- * cliente a escreveria com o relógio do celular de quem abriu a ficha.
+ * Montado no servidor por dois motivos. Primeiro: o telefone cru e o caminho
+ * do vídeo não têm por que viajar até o navegador em forma bruta. Segundo: a
+ * mensagem do WhatsApp fala de horário, e montá-la no cliente é escrever a
+ * hora pelo relógio do celular de quem abriu a ficha, que pode estar em
+ * qualquer lugar do mundo.
  *
- * Sem `presentationAt` não há mensagem a escrever (a data é o assunto dela), e
- * o card volta a ser um card comum: é o caso do lead cuja apresentação foi
- * apagada depois de o card existir.
+ * Sem presentationAt não há mensagem (a data É o assunto), e o card vira um
+ * card comum. Acontece quando apagam a apresentação depois do card existir.
  */
 function contatoDoCard(
   t: {
@@ -67,24 +67,22 @@ function contatoDoCard(
   },
   videoDe: Map<string, { path: string; sizeBytes: number }>,
   viewerId: string,
-  /** `null` para quem não é da ferramenta de atacado (FINANCEIRO, por exemplo). */
+  /** null para quem está fora da ferramenta de atacado. O Financeiro, por exemplo. */
   ator: WholesaleActor | null,
 ): TarefaDaAgenda["contato"] {
-  // `!ator` É PARTE DA GUARDA DE SAÍDA, e não só do `podeConfirmar` lá embaixo.
-  // A decisão 17 tira o FINANCEIRO da ferramenta de atacado, e é como `ator`
-  // nulo que isso chega aqui. Sem esta condição só os BOTÕES sumiam: o bloco
-  // continuava montado, com o telefone cru da lojista e o link de WhatsApp
-  // dentro, para um perfil que foi excluído da ferramenta de propósito.
+  // O !ator sai daqui, não só do podeConfirmar lá embaixo. A decisão 17 tirou
+  // o Financeiro do atacado, e é como ator nulo que isso chega aqui. Se eu
+  // deixar só lá, somem os botões e fica o resto: telefone da lojista e link
+  // de WhatsApp montadinhos para um perfil que foi excluído de propósito.
   if (!t.lead || !t.lead.presentationAt || !ator) return null;
   const video = videoDe.get(`${t.userId}:${t.lead.brand}`) ?? null;
   return {
     leadId: t.lead.id,
     confirmada: t.lead.presentationConfirmed,
-    // ESPELHA A REGRA DA ACTION, e não o dono do card. São coisas diferentes:
-    // a Gestão abre o card de qualquer vendedora e PODE confirmar, enquanto
-    // uma vendedora cujo lead andou no rodízio tem o card e não pode mais.
-    // Sem isto a ficha mostrava os dois botões para todo mundo, e eles só
-    // sabiam recusar.
+    // Espelha a regra da action, não a dona do card. Não é a mesma pergunta: a
+    // Gestão abre card de qualquer uma e pode confirmar; a vendedora cujo lead
+    // passou pelo rodízio ainda tem o card e não pode mais. Antes disso a ficha
+    // mostrava os dois botões pra todo mundo, e eles só sabiam dizer não.
     podeConfirmar: ator !== null && canDecideLead(ator, { sellerId: t.lead.sellerId }),
     marca: t.lead.brand,
     nomeDaMarca: WHOLESALE_CONTENT[t.lead.brand].brandName,
@@ -104,28 +102,26 @@ function contatoDoCard(
 }
 
 /**
- * AGENDA DE TAREFAS — o calendário pessoal (e, para a Gestão, o da equipe).
+ * Agendamentos: o calendário de cada um e, pra Gestão, o da equipe inteira.
  *
- * CALENDÁRIO desde 02/12/2026, a pedido do dono, com o Google Calendar como
- * referência: mês / semana / dia, setas de período e a criação pelo próprio
- * dia. Até aqui era um kanban de três colunas sem data nenhuma — uma
- * tarefa marcada para daqui a duas semanas aparecia HOJE, e o único jeito de
- * não mentir era escrever a data dentro do título (ver `wholesale-presentation.ts`).
+ * Virou calendário em 02/12/2026, com o Google Calendar de referência: mês,
+ * semana, dia, setas e criar clicando no próprio dia. Antes era um kanban de
+ * três colunas sem data nenhuma, o que significava que uma tarefa marcada pra
+ * daqui a duas semanas aparecia hoje. A gambiarra da época era escrever a data
+ * dentro do título. Sério.
  *
- * O QUADRO NÃO MORREU: vive em `?vista=quadro`, com as mesmas três colunas de
- * sempre. Calendário e kanban respondem a perguntas diferentes — "o que tenho
- * na quinta?" e "o que está parado?" — e trocar uma pela outra tiraria da
- * equipe uma ferramenta que ela usa todo dia para entregar outra. Mesmo
- * arranjo do Cronograma de Conteúdo, que tem Calendário e Funil.
+ * O quadro continua vivo em ?vista=quadro. Não é redundância: calendário
+ * responde "o que tenho na quinta?" e kanban responde "o que está parado?".
+ * Trocar um pelo outro seria tirar da equipe uma ferramenta que ela usa todo
+ * dia pra entregar outra. Mesmo arranjo do Cronograma de Conteúdo.
  *
- * A GRADE É DO SERVIDOR. Período e navegação são `<Link>` com `?periodo=` e
- * `?data=`; só o card e o formulário são cliente. É a mesma decisão (e o mesmo
- * motivo) do Cronograma.
+ * A grade é do servidor: período e navegação são Link com ?periodo= e ?data=.
+ * Só o card e o formulário são cliente.
  *
- * O FUSO É O DO NEGÓCIO, e esta é a diferença para o Cronograma, que lê as
- * datas dele em UTC. Uma tarefa das 22:00 de Brasília é 01:00Z do dia
- * seguinte: lida em UTC, ela apareceria na célula de amanhã. Quem faz a
- * conversão é `chaveDoDia`, e `scripts/checks/agenda.ts` prende as viradas.
+ * E o fuso aqui é o do negócio, diferente do Cronograma, que lê em UTC. Uma
+ * tarefa das 22:00 de Brasília é 01:00Z do dia seguinte, e lida em UTC ela
+ * aparece amanhã. Quem converte é chaveDoDia, e as viradas estão presas em
+ * scripts/checks/agenda.ts.
  */
 export const dynamic = "force-dynamic";
 
@@ -141,7 +137,7 @@ const PERIODOS: { chave: Periodo; rotulo: string }[] = [
   { chave: "dia", rotulo: "Dia" },
 ];
 
-/** Altura mínima da célula do mês. Na semana e no dia a linha é a hora. */
+/** Altura mínima da célula no mês. Na semana e no dia quem manda é a hora. */
 const ALTURA_MES = "min-h-[7rem]";
 
 export default async function TarefasPage(props: {
@@ -151,10 +147,10 @@ export default async function TarefasPage(props: {
   const searchParams = await props.searchParams;
   const isGestao = session.role === "GESTAO";
 
-  // HOJE NO FUSO DO NEGÓCIO, e não `new Date()` cru. `ancoraDaQuery` fatia a
-  // data em UTC (ela é do Cronograma, que trabalha assim): depois das 21:00 de
-  // Brasília o calendário abriria no dia seguinte. O meio-dia UTC garante que a
-  // fatia caia no dia certo em qualquer hora do dia.
+  // Hoje no fuso do negócio, não new Date() cru. O ancoraDaQuery fatia em UTC
+  // porque veio do Cronograma, que trabalha assim, e aí depois das 21:00 de
+  // Brasília o calendário abria no dia seguinte. O meio-dia UTC põe a fatia no
+  // dia certo em qualquer hora.
   const chaveDeHoje = chaveDoDia(new Date());
   const hoje = new Date(`${chaveDeHoje}T12:00:00.000Z`);
 
@@ -165,12 +161,12 @@ export default async function TarefasPage(props: {
   const { de, ate } = recorteDaVisao(periodo, ancora);
 
   const marca = marcaDaQuery(searchParams.marca);
-  // A query diz o que a pessoa PEDIU; `escopoDaAgenda` decide o que ela PODE.
-  // Para a vendedora o pedido é ignorado — ver a regra lá, com a checagem.
+  // A query diz o que pediram. Quem decide o que podem é o escopoDaAgenda, e
+  // no caso da vendedora o pedido vai pro lixo. A regra e a checagem estão lá.
   const vendedora = isGestao ? (searchParams.vendedora ?? "") : "";
 
-  // O ESCOPO vem primeiro no `where`, e o recorte de dias só o estreita.
-  // Quem manda nele é `src/lib/agenda-escopo.ts`, preso por checagem.
+  // Escopo primeiro no where; o recorte de dias só estreita. Quem manda nele é
+  // o agenda-escopo.ts, que tem checagem própria.
   const escopo = escopoDaAgenda({
     isGestao,
     userId: session.userId,
@@ -178,17 +174,17 @@ export default async function TarefasPage(props: {
     marca,
   });
 
-  // O CALENDÁRIO PEDE SÓ O QUE A VISÃO MOSTRA (no máximo 42 dias). O quadro
-  // segue pedindo tudo, como sempre pediu — mudar o recorte dele seria mexer
-  // numa tela que ninguém pediu para mexer.
+  // O calendário pede só o que cabe na tela (42 dias no pior caso). O quadro
+  // continua pedindo tudo, como sempre pediu: mexer no recorte dele seria
+  // mexer numa tela que ninguém mandou mexer.
   const linhas = await prisma.dailyTask.findMany({
     where:
       vista === "calendario" ? { ...escopo, scheduledOn: recorteEmInstantes(de, ate) } : escopo,
     include: {
       user: { select: { name: true } },
-      // A CANDIDATURA DO CARD, só o que a ficha fala com a lojista: marca,
-      // telefone e nome. Nada de CNPJ, faturamento ou fotos — a ficha é um
-      // card de agenda, não a ficha de análise da candidatura.
+      // A candidatura do card, só o que a ficha fala com a lojista: marca,
+      // telefone e nome. Nada de CNPJ, faturamento ou fotos. É um card de
+      // agenda, não a ficha de análise da candidatura.
       lead: {
         select: {
           id: true,
@@ -204,19 +200,19 @@ export default async function TarefasPage(props: {
     orderBy: [{ scheduledOn: "asc" }, { startTime: "asc" }, { position: "asc" }],
   });
 
-  // O VÍDEO É DA VENDEDORA, NÃO DO CARD: uma consulta para a tela inteira, e
-  // não uma por card. Numa visão de mês com vinte apresentações, o `include`
-  // teria pedido a mesma linha vinte vezes.
+  // O vídeo é da vendedora, não do card, então uma consulta pra tela inteira e
+  // não uma por card. Numa visão de mês com vinte apresentações, o include
+  // pediria a mesma linha vinte vezes.
   const donos = [...new Set(linhas.filter((t) => t.lead).map((t) => t.userId))];
 
-  // AS DUAS JUNTAS, e não uma depois da outra: nada do ator depende do vídeo
-  // nem o contrário, então em sequência a tela esperava duas idas ao banco
-  // onde cabia uma. Cada posição guarda o próprio `donos.length ? ... : null`
-  // — numa agenda sem apresentação nenhuma, nenhuma das duas tem o que buscar.
+  // As duas juntas, não uma depois da outra: nada do ator depende do vídeo nem
+  // o contrário, e em sequência a tela esperava duas idas ao banco onde cabia
+  // uma. Cada posição guarda o próprio donos.length ? ... : null, porque numa
+  // agenda sem apresentação nenhuma as duas não têm o que buscar.
   //
-  // O ATOR DO ATACADO é lido uma vez para a tela inteira, e relido do banco
-  // pelo helper da casa, porque `requireRole` libera o PAPEL e não o escopo de
-  // venda — é a mesma regra da Análise de Clientes.
+  // O ator do atacado é lido uma vez pra tela inteira, e relido do banco pelo
+  // helper da casa, porque requireRole libera o papel e não o escopo de venda.
+  // Mesma regra da Análise de Clientes.
   const [videos, ator] = await Promise.all([
     donos.length
       ? prisma.wholesaleVideo.findMany({
@@ -229,7 +225,7 @@ export default async function TarefasPage(props: {
   const videoDe = new Map(videos.map((v) => [`${v.userId}:${v.brand}`, v]));
 
   const tarefas: TarefaDaAgenda[] = linhas.map((t) => {
-    // Título e notas passam pela MESMA guarda do bloco de contato: eles
+    // Título e notas passam pela mesma guarda do bloco de contato: eles
     // carregam o nome da lojista e o WhatsApp dela, e chegavam à tela sem
     // nenhuma. Ver `textoDoCardPara`.
     const texto = textoDoCardPara(t, t.leadId !== null, ator !== null);
@@ -249,10 +245,10 @@ export default async function TarefasPage(props: {
     };
   });
 
-  // A LISTA DO SELETOR é quem pode SER dona de uma tarefa — `createTask` exige
-  // VENDAS ou GESTAO, e o Plano de Ação do Acompanhamento cria tarefa para o
-  // próprio gestor. As INATIVAS entram: tarefa antiga continua apontando para
-  // quem saiu da equipe, e sem o nome na lista ela ficaria inalcançável.
+  // A lista do seletor é quem pode ser dona de uma tarefa. O createTask exige
+  // VENDAS ou GESTAO, e o Plano de Ação do Acompanhamento cria tarefa pro
+  // próprio gestor. As inativas entram: tarefa antiga continua apontando pra
+  // quem saiu da equipe, e sem o nome na lista ela fica inalcançável.
   const vendedoras = isGestao
     ? await prisma.user.findMany({
         where: { role: { in: ["VENDAS", "GESTAO"] } },
@@ -269,10 +265,10 @@ export default async function TarefasPage(props: {
     q.set("periodo", troca.p ?? periodo);
     q.set("data", troca.d ?? ancora);
     q.set("vista", troca.v ?? vista);
-    // OS FILTROS VIAJAM JUNTO. Esta URL é montada do zero, então sem estas
-    // duas linhas a seta de mês e a troca de vista apagariam o recorte que a
-    // pessoa acabou de escolher — e o seletor ainda mostraria a marca, porque
-    // ele lê a URL. O caminho de ida (`useFilterQuery`) já preserva estes.
+    // Os filtros viajam junto. Esta URL é montada do zero, então sem estas duas
+    // linhas a seta de mês e a troca de vista apagam o recorte que a pessoa
+    // acabou de escolher. Pior: o seletor continuaria mostrando a marca, porque
+    // ele lê a URL. O caminho de ida (useFilterQuery) já preserva estes.
     if (marca) q.set("marca", marca);
     if (vendedora) q.set("vendedora", vendedora);
     return `/vendas/tarefas?${q.toString()}`;
@@ -280,10 +276,10 @@ export default async function TarefasPage(props: {
 
   return (
     <div className="space-y-4">
-      {/* CABEÇALHO: navegação à esquerda, recortes à direita — a mesma divisão
-          do Cronograma, porque é a mesma pergunta feita na mesma ordem. */}
+      {/* Cabeçalho: navegação à esquerda, recortes à direita. Mesma divisão do
+          Cronograma, porque é a mesma pergunta feita na mesma ordem. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* As setas só existem na vista de CALENDÁRIO. O quadro mostra a fila
+        {/* As setas só existem na vista de calendário. O quadro mostra a fila
             inteira, sem recorte de período, e deixar "Dezembro 2026 ‹ ›" em
             cima dele prometia um filtro que não existe.
 
@@ -483,7 +479,7 @@ function GradeDoMes({
                   {Number(chave.slice(8))}
                 </span>
                 <div className="flex items-center gap-1">
-                  {/* O ANDAMENTO DO DIA em número, não em barra: numa célula de
+                  {/* O andamento do dia em número, não em barra: numa célula de
                       7rem a barra seria um fio de 2px que ninguém lê. */}
                   {a.total > 0 && (
                     <span className="text-[0.625rem] font-medium tabular-nums text-muted-foreground">
@@ -555,9 +551,9 @@ function GradeDeHoras({
           })}
         </div>
 
-        {/* SEM HORÁRIO, no topo — é a linha "dia inteiro" do Google Calendar.
-            `startTime` é opcional desde que o modelo nasceu, e sem esta faixa
-            toda tarefa sem hora sumiria da semana e do dia. */}
+        {/* Sem horário, no topo. É a linha "dia inteiro" do Google Calendar.
+            O startTime é opcional desde que o modelo nasceu, e sem esta faixa
+            toda tarefa sem hora sairia da semana e do dia. */}
         <div className="grid border-b border-border" style={{ gridTemplateColumns: colunas }}>
           <div className="px-1.5 py-2 text-right text-[0.625rem] font-medium text-muted-foreground">
             Sem horário

@@ -1,20 +1,20 @@
-// Checagem da importacao das candidaturas antigas (a planilha da Gestao).
+// Checagem da importacao das candidaturas antigas, a planilha da Gestao.
 // Rodar com: npx tsx scripts/checks/wholesale-leads-import.ts
 //
-// O QUE ESTA EM JOGO: esta e a unica porta que grava candidatura SEM ninguem
-// do outro lado para corrigir. No formulario publico a lojista ve a mensagem e
-// arruma; aqui a planilha entra de madrugada e o defeito aparece semanas
-// depois, numa lista que a Gestao usa para decidir quem revende a marca.
+// O que esta em jogo: esta e a unica porta que grava candidatura sem ninguem do
+// outro lado pra corrigir. No formulario publico a lojista ve a mensagem e
+// arruma. Aqui a planilha entra de madrugada e o defeito aparece semanas depois,
+// numa lista que a Gestao usa pra decidir quem revende a marca.
 //
 // Dois tipos de defeito importam, e os dois sao silenciosos:
 //
-// 1. FROUXIDAO — CNPJ de 13 digitos, UF inventada, Instagram com barra. Entram
-//    no banco e quebram o aviso de repeticao (decisao 9), o filtro por estado e
+// 1. Frouxidao: CNPJ de 13 digitos, UF inventada, Instagram com barra. Entram no
+//    banco e quebram o aviso de repeticao (decisao 9), o filtro por estado e
 //    qualquer link montado com o handle. Nada falha na hora da importacao.
 //
-// 2. INVENCAO — preencher o que a planilha nao tem. A ficha passa a AFIRMAR a
-//    analista uma resposta que ninguem deu. A faixa de investimento e a pior:
-//    e numerica, e seria lida como declarada.
+// 2. Invencao: preencher o que a planilha nao tem. A ficha passa a afirmar pra
+//    analista uma resposta que ninguem deu. A faixa de investimento e a pior,
+//    porque e numerica e seria lida como declarada.
 //
 // Por isso os campos se dividem em tres: obrigatorio (marca, nome), validado-se-
 // preenchido (o resto do cadastro) e nulo-quando-vazio (as cinco respostas que a
@@ -62,9 +62,9 @@ const leadDe = (valores: Record<string, string>) => {
 };
 
 // --- cabecalho -------------------------------------------------------------
-// Por NOME e nao por posicao: quem preenche no Excel reordena e insere colunas
+// Por nome e nao por posicao: quem preenche no Excel reordena e insere colunas
 // sem perceber que isso importava. Lido por posicao, um arrasto gravaria cidade
-// no campo de CNPJ — e passaria, porque os dois sao texto.
+// no campo de CNPJ, e passaria, porque os dois sao texto.
 const trocado = mapearCabecalho(["nome", "marca", "cnpj"]);
 check("mapeia por nome, em qualquer ordem", trocado && trocado["marca"], 1);
 check("aceita cabecalho com acento e maiuscula", mapearCabecalho(["MARCA", "Nome"]) !== null, true);
@@ -88,7 +88,7 @@ check(
   erroDe({ marca: "OKEYY", nome: "Ana" }),
   'marca inválido ("OKEYY"). Use: OKEY, LOV_CLUB.',
 );
-// Acento: quem preenche copia o rotulo DA TELA ("Em analise"), nao o nome do
+// Acento: quem preenche copia o rotulo da tela ("Em analise"), nao o nome do
 // enum. Recusar a grafia certa seria recusar quem fez o obvio.
 check("status com acento e espaco e aceito", leadDe({ marca: "OKEY", nome: "Ana", status: "Em análise" }).status, "EM_ANALISE");
 check("status vazio assume Em analise", leadDe({ marca: "OKEY", nome: "Ana" }).status, "EM_ANALISE");
@@ -119,21 +119,21 @@ check(
 check("Instagram com caractere fora da gramatica recusa", erroDe({ ...base, instagram: "loja da ana" }), 'Instagram inválido ("loja da ana").');
 
 // --- datas -----------------------------------------------------------------
-// MEIO-DIA UTC e deliberado: o conteiner roda em UTC e o pais e UTC-3, entao
-// meia-noite UTC de 15/03 e 21h de 14/03 em Sao Paulo — a candidatura
-// apareceria datada de um dia antes do que a planilha diz.
+// Meio-dia UTC e deliberado: o conteiner roda em UTC e o pais e UTC-3, entao
+// meia-noite UTC de 15/03 e 21h de 14/03 em Sao Paulo, e a candidatura apareceria
+// datada de um dia antes do que a planilha diz.
 check(
   "dd/mm/aaaa vira meio-dia UTC",
   leadDe({ ...base, data_recebimento: "15/03/2026" }).createdAt?.toISOString(),
   "2026-03-15T12:00:00.000Z",
 );
 check("aaaa-mm-dd tambem serve", leadDe({ ...base, data_recebimento: "2026-03-15" }).createdAt?.toISOString(), "2026-03-15T12:00:00.000Z");
-// 31/02 o Date rola para 03/03 em silencio: e o erro que ninguem ve.
+// Em 31/02 o Date rola pra 03/03 em silencio: e o erro que ninguem ve.
 check("31/02 recusa em vez de virar 03/03", erroDe({ ...base, data_recebimento: "31/02/2026" }), 'data_recebimento inválida ("31/02/2026").');
 check("data em texto recusa", erroDe({ ...base, data_recebimento: "marco" }), 'data_recebimento inválida ("marco").');
 
 // --- visita: tres estados --------------------------------------------------
-// `false` nao serve de "nao informado": leria como "nao quer visita".
+// false nao serve de "nao informado": leria como "nao quer visita".
 check("quer_visita vazio e NULO", leadDe(base).wantsVisit, null);
 check("quer_visita sim", leadDe({ ...base, quer_visita: "Sim" }).wantsVisit, true);
 check("quer_visita nao (com acento)", leadDe({ ...base, quer_visita: "Não" }).wantsVisit, false);
@@ -142,7 +142,7 @@ check("quer_visita com lixo recusa", erroDe({ ...base, quer_visita: "talvez" }),
 // --- decisao ---------------------------------------------------------------
 const reprovada = leadDe({ ...base, status: "REPROVADO", motivo_reprovacao: "01" });
 check("reprovada com codigo valido passa", [reprovada.status, reprovada.rejectionCode], ["REPROVADO", "01"]);
-// O Excel trata "01" como numero e salva "1". Sem o padding, TODO motivo
+// O Excel trata "01" como numero e salva "1". Sem o padding, todo motivo
 // digitado a mao seria recusado e pareceria defeito da importacao.
 check(
   "codigo que o Excel comeu o zero ainda casa",
@@ -150,7 +150,7 @@ check(
   "01",
 );
 check("codigo de motivo inexistente recusa", erroDe({ ...base, status: "REPROVADO", motivo_reprovacao: "999" }), 'motivo_reprovacao inválido ("999").');
-// O `rejectionCode` e o que a LISTA exibe: num aprovado, ele leria como reprovacao.
+// O rejectionCode e o que a lista exibe: num aprovado, leria como reprovacao.
 check(
   "motivo em candidatura aprovada recusa",
   erroDe({ ...base, status: "APROVADO", motivo_reprovacao: "01" }),
@@ -160,10 +160,10 @@ check("reprovada SEM codigo passa (a tela sabe exibir isso)", leadDe({ ...base, 
 // Decisao 8: CUIDADO sem justificativa e um alerta que ninguem sabe interpretar.
 check("CUIDADO sem justificativa recusa", erroDe({ ...base, status: "CUIDADO" }), "status CUIDADO exige motivo_cuidado.");
 check("CUIDADO com justificativa passa", leadDe({ ...base, status: "CUIDADO", motivo_cuidado: "CNPJ de terceiro" }).cautionReason, "CNPJ de terceiro");
-// Decisao 19: o atendente e exibido em maiusculas, e a action da tela ja grava assim.
-// A coluna "atendente" da planilha e a VENDEDORA DONA, e vincula de verdade
-// (`sellerId`). Quem resolve para id e a action, que tem o banco; aqui so se
-// prova que o valor chega inteiro, sem maiusculizar — nome e nome.
+// Decisao 19: o atendente e exibido em maiusculas, e a action da tela ja grava
+// assim. A coluna "atendente" da planilha e a vendedora dona, e vincula de
+// verdade, no sellerId. Quem resolve pra id e a action, que tem o banco, e aqui so
+// se prova que o valor chega inteiro, sem maiusculizar: nome e nome.
 check("atendente vira a referencia da vendedora", leadDe({ ...base, atendente: "Mariana Alves" }).sellerRef, "Mariana Alves");
 check("atendente aceita e-mail no lugar do nome", leadDe({ ...base, atendente: "ana@loja.com" }).sellerRef, "ana@loja.com");
 check("atendente vazio nao inventa dona", leadDe(base).sellerRef, null);
@@ -175,22 +175,22 @@ check("decidido_por chega inteiro", leadDe({ ...base, decidido_por: "gestao@empr
 
 // --- compra: o eixo que entrou em 30/10/2026 -------------------------------
 // Antes era o status "COMPROU". Virou coluna propria, e esta secao prende as
-// tres coisas que a importacao tem de acertar: o default, a grafia que a Gestao
+// tres coisas que a importacao tem que acertar: o default, a grafia que a Gestao
 // de fato digita, e a planilha incoerente.
 const aprovada = { marca: "OKEY", nome: "Ana", status: "APROVADO" };
-// Planilha ANTIGA nao tem a coluna. Le "" e cai em CADENCIA, que e onde toda
-// aprovada comeca — nao em COMPROU, e nao em nulo.
+// Planilha antiga nao tem a coluna. Le "" e cai em CADENCIA, que e onde toda
+// aprovada comeca. Nao em COMPROU, e nao em nulo.
 check("compra vazia vira CADENCIA", leadDe(base).purchaseState, "CADENCIA");
 check("compra vazia em aprovada tambem vira CADENCIA", leadDe(aprovada).purchaseState, "CADENCIA");
-// Quem preenche COPIA O ROTULO DA TELA, com acento e espaco — nao o nome do
-// enum. Recusar "Nao comprou" seria recusar a grafia certa.
+// Quem preenche copia o rotulo da tela, com acento e espaco, nao o nome do enum.
+// Recusar "Nao comprou" seria recusar a grafia certa.
 check("compra com acento e espaco e aceita", leadDe({ ...aprovada, compra: "Não comprou" }).purchaseState, "NAO_COMPROU");
 check("compra em caixa baixa e aceita", leadDe({ ...aprovada, compra: "comprou" }).purchaseState, "COMPROU");
 check("compra com hifen e aceita", leadDe({ ...aprovada, compra: "nao-comprou" }).purchaseState, "NAO_COMPROU");
 check("compra inventada recusa", erroDe({ ...aprovada, compra: "TALVEZ" }), 'compra inválido ("TALVEZ"). Use: CADENCIA, COMPROU, NAO_COMPROU.');
-// A MESMA invariante de `resolvePurchase`, na porta da importacao. Recusada com
-// o motivo, e nao normalizada: escolher um dos dois lados por ela seria um
-// palpite nosso sobre o negocio de uma empresa real.
+// A mesma invariante do resolvePurchase, na porta da importacao. Recusada com o
+// motivo, e nao normalizada: escolher um dos dois lados por ela seria palpite
+// nosso sobre o negocio de uma empresa real.
 check(
   "compra em candidatura nao aprovada recusa",
   erroDe({ marca: "OKEY", nome: "Ana", compra: "COMPROU" }),
@@ -201,12 +201,12 @@ check(
   erroDe({ marca: "OKEY", nome: "Ana", status: "REPROVADO", motivo_reprovacao: "11", compra: "NAO_COMPROU" }),
   'compra "NAO_COMPROU" exige status APROVADO (veio "REPROVADO"). Corrija a linha: ou a candidatura foi aprovada, ou ela não tem compra.',
 );
-// CADENCIA explicito NAO e incoerencia: e o default escrito a mao, e recusa-lo
+// CADENCIA explicito nao e incoerencia: e o default escrito a mao, e recusar ele
 // faria o proprio modelo baixado ser recusado quando a linha nao e aprovada.
 check("CADENCIA explicito passa em qualquer status", leadDe({ marca: "OKEY", nome: "Ana", compra: "CADENCIA" }).purchaseState, "CADENCIA");
-// O VALOR LEGADO NA COLUNA ERRADA. Planilha antiga com "COMPROU" em `status` e
-// recusada COM MENSAGEM. Aceitar em silencio cairia no default EM_ANALISE e
-// zeraria a compra de uma lojista que comprou — sem ninguem notar.
+// O valor legado na coluna errada. Planilha antiga com "COMPROU" em status e
+// recusada com mensagem. Aceitar em silencio cairia no default EM_ANALISE e
+// zeraria a compra de uma lojista que comprou, sem ninguem notar.
 check(
   "COMPROU na coluna status recusa (saiu do eixo)",
   erroDe({ marca: "OKEY", nome: "Ana", status: "COMPROU" }),
@@ -214,7 +214,7 @@ check(
 );
 
 // --- a regra de casamento por nome (usada pela action) ---------------------
-// Espaco duplo e acento sao invisiveis em planilha: comparar cru faria a
+// Espaco duplo e acento sao invisiveis em planilha, e comparar cru faria a
 // importacao recusar o nome certo.
 check("nome: acento, caixa e espaco duplo colapsam", normalizarNome("  Mariana   Álves "), "mariana alves");
 check("nome: duas grafias da mesma pessoa casam", normalizarNome("MARIANA ALVES") === normalizarNome("Mariana Álves"), true);
@@ -231,8 +231,8 @@ const curta = converterLinha(["OKEY", "", "Ana"], col);
 check("linha truncada pelo Excel ainda e lida", "ok" in curta && curta.lead.contactName, "Ana");
 
 // --- a chave que torna a importacao repetivel -------------------------------
-// Sem ela, reimportar a planilha corrigida criava a candidatura DE NOVO. A
-// chave sai do conteudo (a planilha nao tem id), e e por ela que o upsert sabe
+// Sem ela, reimportar a planilha corrigida criava a candidatura de novo. A chave
+// sai do conteudo, porque a planilha nao tem id, e e por ela que o upsert sabe
 // que aquela linha ja entrou.
 const chaveDe = (v: Record<string, string>) => chaveDeImportacao(leadDe(v));
 const comCnpj = { marca: "OKEY", nome: "Ana", cnpj: "12.345.678/0001-95" };
@@ -242,7 +242,7 @@ check(
   true,
 );
 // E o que impede a planilha de sobrescrever um cadastro real: quem vem do
-// formulario fica com a chave NULA, e `planilha:` so existe aqui.
+// formulario fica com a chave nula, e o planilha: so existe aqui.
 check("a chave se anuncia como da planilha", chaveDe(comCnpj).startsWith("planilha:"), true);
 // Marca diferente, mesma empresa: sao duas candidaturas, uma por marca.
 check(
@@ -263,7 +263,7 @@ check(
   chaveDe({ marca: "OKEY", nome: "Ana Paula" }),
   "planilha:OKEY:nome:ana paula",
 );
-// O nome entra normalizado: "ANA  PAULA" e "Ana Paula" sao a mesma linha.
+// O nome entra normalizado, entao "ANA  PAULA" e "Ana Paula" sao a mesma linha.
 check(
   "o nome na chave ignora caixa e espaco duplo",
   chaveDe({ marca: "OKEY", nome: "ANA  PAULA" }) === chaveDe({ marca: "OKEY", nome: "Ana Paula" }),
@@ -285,7 +285,7 @@ check(
   modelo.replace("﻿", "").split("\n")[0].split(";"),
   CABECALHO,
 );
-// A linha de exemplo tem de IMPORTAR: um modelo cujo proprio exemplo e recusado
+// A linha de exemplo tem que importar: um modelo cujo proprio exemplo e recusado
 // manda a Gestao procurar defeito na planilha dela.
 const exemplo = modelo.replace("﻿", "").split("\n")[1].split(";");
 const rExemplo = converterLinha(exemplo, col);

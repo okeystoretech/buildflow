@@ -1,9 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card";
 
 /**
- * A ANÁLISE DE CLIENTES É UMA TELA SÓ desde 28/10/2026.
+ * A Análise de Clientes é uma tela só desde 28/10/2026.
  *
- * Havia duas abas — "Candidaturas" e "Dashboard" — em rotas separadas, porque a
+ * Havia duas abas, "Candidaturas" e "Dashboard", em rotas separadas, porque a
  * lista carrega as 18 respostas de cada linha e os avisos de cadastro repetido,
  * trabalho que o painel não usa. A aba saiu a pedido do dono: os filtros eram
  * dois conjuntos para a mesma pergunta, e trocar de aba obrigava a reaplicá-los

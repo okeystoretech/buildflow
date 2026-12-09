@@ -10,23 +10,23 @@ import { gerarAnaliseClientesPdf } from "@/lib/analise-clientes-pdf";
  * ---------------------------------------------------------------------------
  * O relatório gerencial da Análise de Clientes em PDF.
  *
- * RECEBE OS MESMOS PARÂMETROS DE QUERY DA TELA (de, ate, vendedora, brand,
- * estado, cidade) e chama o MESMO `resumoDoAtacado` que o painel chama. É o que
+ * Recebe os mesmos parâmetros de query da tela (de, ate, vendedora, brand,
+ * estado, cidade) e chama o mesmo `resumoDoAtacado` que o painel chama. É o que
  * garante que o arquivo traga os números que a pessoa está vendo: um relatório
  * com consultas próprias discordaria da tela em alguma conta, e descobrir qual
  * das duas está certa custa mais que o relatório.
  *
- * STATUS, BUSCA, MOTIVO e COMPRA não entram, pela mesma razão que não entram no
+ * Status, busca, motivo e compra não entram, pela mesma razão que não entram no
  * painel: a taxa de aprovação de um recorte "só aprovadas" é sempre 100%.
  *
- * Route Handler (e não Server Action) porque a resposta é um ARQUIVO BINÁRIO: o
+ * Route Handler, e não Server Action, porque a resposta é um arquivo binário: o
  * navegador baixa direto, sem trafegar base64 pelo payload do React.
  *
- * O ESCOPO É DECIDIDO AQUI, a partir da sessão, nunca da query string.
- * `atorDeUsuario` relê papel e `salesModel` do banco — o cookie não é fonte de
- * verdade para autorização — e `resumoDoAtacado` monta o `where` do escopo
- * dentro dele. Sem isso, bastaria digitar a URL da rota para levar o painel da
- * equipe inteira num arquivo.
+ * O escopo é decidido aqui, a partir da sessão, nunca da query string.
+ * `atorDeUsuario` relê papel e `salesModel` do banco, porque o cookie não é
+ * fonte de verdade para autorização, e `resumoDoAtacado` monta o `where` do
+ * escopo dentro dele. Sem isso, bastaria digitar a URL da rota para levar o
+ * painel da equipe inteira num arquivo.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,8 +48,8 @@ export async function GET(req: NextRequest) {
   try {
     const q = req.nextUrl.searchParams;
     const ehGestao = actor.role === "GESTAO";
-    // `vendedora` só vale para a Gestão — é a mesma regra de `resumoDoAtacado`,
-    // repetida aqui só para resolver o NOME que vai na capa. O recorte de
+    // `vendedora` só vale para a Gestão. É a mesma regra de `resumoDoAtacado`,
+    // repetida aqui só para resolver o nome que vai na capa. O recorte de
     // verdade continua sendo decidido lá dentro.
     const vendedora = ehGestao ? (q.get("vendedora")?.trim() || "") : "";
     const filtros = {

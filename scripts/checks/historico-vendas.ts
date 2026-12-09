@@ -1,13 +1,13 @@
 /**
  * Checagem do Histórico de Vendas: o escopo do filtro e o PDF.
  *
- * O que está em jogo é ESCOPO. O `where` é o mesmo da tela e da rota de
+ * Isto é escopo. O `where` é o mesmo da tela e da rota de
  * exportação, e a única coisa que impede uma vendedora de baixar o histórico
  * da equipe inteira é o `sellerId` entrar nele. Um relatório que vaza não dá
  * erro nenhum: ele simplesmente sai mais completo do que devia.
  *
- * O PDF é conferido DESCOMPRIMINDO os streams, porque é assim que se lê o que
- * de fato foi parar no papel — procurar texto nos bytes crus de um PDF
+ * O PDF é conferido descomprimindo os streams, porque é assim que se lê o que
+ * de fato foi parar no papel: procurar texto nos bytes crus de um PDF
  * deflatado não acha nada e passa como se estivesse tudo certo.
  *
  * Rode com: npx tsx scripts/checks/historico-vendas.ts
@@ -56,14 +56,14 @@ const restrito = buildHistoricoWhere(parseHistoricoFiltros({}), { sellerId: "u1"
 
 check("Gestão/Financeiro não filtram por vendedora", "sellerId" in amplo, false);
 check("Vendas é presa ao próprio id", restrito.sellerId, "u1");
-// O histórico mostra tudo que JÁ SAIU do quadro, não só o CONCLUIDO: pedido
+// O histórico mostra tudo que já saiu do quadro, não só o CONCLUIDO: pedido
 // que parava em ENTREGUE sem ser concluído sumia das duas pontas, porque o
 // quadro esconde ENTREGUE 15 min depois da entrega. Se esta lista encolher
-// para "CONCLUIDO" de novo, aquele buraco volta — e volta em silêncio.
+// para "CONCLUIDO" de novo, aquele buraco volta, e volta em silêncio.
 check("todo pedido encerrado entra", amplo.status, {
   in: ["ENTREGUE", "CONCLUIDO", "ESTORNO", "ESTORNO_PARCIAL", "CANCELADO"],
 });
-// O que NÃO pode entrar é pedido ainda em andamento: um EM_ANALISE no
+// O que não pode entrar é pedido ainda em andamento: um EM_ANALISE no
 // relatório de vendas seria uma venda que ainda não aconteceu.
 check(
   "pedido em andamento fica de fora",

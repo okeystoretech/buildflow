@@ -1,12 +1,12 @@
 /**
  * Checagem da validação das escritas do Relatório Semanal.
  *
- * O que está em jogo aqui NÃO é usabilidade: é a fronteira de confiança. O que
- * chega nas actions vem do navegador, onde nada do que a tela validou continua
- * valendo. Uma regra que afrouxa aqui não quebra nenhuma tela — ela só passa a
+ * Isto não é usabilidade, é a fronteira de confiança. O que chega nas actions
+ * vem do navegador, onde nada do que a tela validou continua
+ * valendo. Uma regra que afrouxa aqui não quebra nenhuma tela: ela só passa a
  * aceitar o que não devia.
  *
- * A mais importante é a da EVIDÊNCIA. A leitura da semana renderiza o campo
+ * A mais importante é a da evidência. A leitura da semana renderiza o campo
  * como `<img src>` ou `<a href>`, e quem clica é outra pessoa, na reunião de
  * sexta: um `javascript:` aceito aqui vira execução de script no navegador
  * dela.
@@ -38,7 +38,7 @@ const aceita = (schema: { safeParse: (v: unknown) => { success: boolean } }, v: 
 
 /* ------------------------------------------------- evidência (segurança) */
 
-// O CAMINHO QUE O NOSSO PROPRIO UPLOAD GERA. Faltava, e o schema recusava o
+// O caminho que o nosso proprio upload gera. Faltava, e o schema recusava o
 // que a action `enviarEvidencia` tinha acabado de gravar: o upload subia o
 // arquivo e o "Salvar" seguinte dizia que a evidencia era invalida. Veio da
 // convencao do Build.Connect (`/uploads/`), e aqui a rota autenticada e
@@ -59,7 +59,7 @@ check("evidencia RECUSA data:", aceita(evidencia, "data:text/html,<script>alert(
 check("evidencia RECUSA vbscript:", aceita(evidencia, "vbscript:msgbox(1)"), false);
 // `//evil.com` vira protocolo-relativo no navegador e sai do nosso domínio.
 check("evidencia RECUSA protocolo-relativo", aceita(evidencia, "//evil.com/x"), false);
-// Um caminho que só PARECE nosso: sem a barra inicial, não é upload nenhum.
+// Um caminho que só parece nosso: sem a barra inicial, não é upload nenhum.
 check("evidencia RECUSA caminho solto", aceita(evidencia, "uploads/print.webp"), false);
 check("evidencia RECUSA endereco gigante", aceita(evidencia, "https://x.com/" + "a".repeat(500)), false);
 // Espaço na frente não pode servir de disfarce: o schema apara antes de olhar.
@@ -85,8 +85,8 @@ check("semana 54 e recusada", aceita(criarSchema, { ...semanaOk, weekNumber: 54 
 check("semana fracionada e recusada", aceita(criarSchema, { ...semanaOk, weekNumber: 1.5 }), false);
 check("data em formato brasileiro e recusada", aceita(criarSchema, { ...semanaOk, periodStart: "23/11/2026" }), false);
 
-// LIMITE CONHECIDO: o schema confere o FORMATO, não o calendário. "2026-13-45"
-// passa aqui e vira data inválida no `lerDia`. Está registrado de propósito —
+// Limite conhecido: o schema confere o formato, não o calendário. "2026-13-45"
+// passa aqui e vira data inválida no `lerDia`. Está registrado de propósito:
 // o dia vem de um seletor de data na tela, não digitado.
 check("o schema nao confere calendario (limite conhecido)", aceita(criarSchema, { ...semanaOk, periodStart: "2026-13-45" }), true);
 check("...e o dia impossivel vira data invalida no lerDia", Number.isNaN(lerDia("2026-13-45").getTime()), true);
@@ -102,7 +102,7 @@ check("60 entregas passam", aceita(secaoSchema, { kind: "delivery", reportId: "r
 check("61 entregas sao recusadas", aceita(secaoSchema, { kind: "delivery", reportId: "r1", rows: Array(61).fill(entrega) }), false);
 check("secao de tipo desconhecido e recusada", aceita(secaoSchema, { kind: "bloqueios", reportId: "r1", rows: [] }), false);
 
-// A ORDEM NUNCA VEM DO CLIENTE: ela é a posição no array. O schema descarta a
+// A ordem nunca vem do cliente: ela é a posição no array. O schema descarta a
 // chave, e é isso que impede buraco (0,1,3) e empate (0,1,1) na seção.
 const comOrdem = secaoSchema.safeParse({
   kind: "delivery",

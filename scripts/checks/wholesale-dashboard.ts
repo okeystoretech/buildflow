@@ -1,14 +1,14 @@
 /**
  * Checagem do dashboard da Análise de Clientes.
  *
- * Duas coisas, e a primeira é segurança: o ESCOPO. O painel soma a base, e a
+ * Duas coisas, e a primeira é segurança: o escopo. O painel soma a base, e a
  * única linha que impede uma vendedora de ver "28 recebidas, 19 aprovadas" da
- * equipe inteira é o `sellerId` entrar no where. Um painel que vaza não dá
- * erro nenhum — ele só mostra números maiores.
+ * equipe inteira é o sellerId entrar no where. Painel que vaza não dá erro
+ * nenhum, só mostra números maiores.
  *
- * A segunda é a CONTA da conversão, que a especificação define estritamente
- * como aprovadas ÷ total recebido. A outra leitura (aprovadas ÷ decididas) dá
- * um número maior e igualmente plausível na tela, e é por isso que ela precisa
+ * A segunda é a conta da conversão, que a especificação define estritamente como
+ * aprovadas ÷ total recebido. A outra leitura, aprovadas ÷ decididas, dá um
+ * número maior e igualmente plausível na tela, e é por isso que ela precisa
  * estar presa aqui.
  *
  * Rode com: npx tsx scripts/checks/wholesale-dashboard.ts
@@ -47,21 +47,21 @@ const vendedora: WholesaleActor = { userId: "v1", role: "VENDAS", salesModel: "A
 
 check("Gestão soma a base inteira", escopoDoAtor(gestao), {});
 check("vendedora é presa ao próprio id", escopoDoAtor(vendedora), { sellerId: "v1" });
-// Em Prisma, `sellerId: undefined` NÃO filtra: se o id sumir do ator, a chave
-// precisa continuar existindo para a consulta não virar "tudo".
+// Em Prisma, sellerId: undefined não filtra. Se o id sumir do ator, a chave
+// precisa continuar existindo pra consulta não virar "tudo".
 check("o escopo da vendedora sempre traz a chave", "sellerId" in escopoDoAtor(vendedora), true);
 
 // --- marca ------------------------------------------------------------------
-// A marca chega da query string, então é texto livre. Valor desconhecido tem
-// de virar `undefined` (painel e lista sem o filtro): repassado ao Prisma ele
+// A marca chega da query string, então é texto livre. Valor desconhecido tem que
+// virar undefined, painel e lista sem o filtro. Repassado ao Prisma ele
 // derrubaria a tela por erro de validação, e virar lista vazia faria um
-// `?brand=OKEI` digitado errado parecer "nenhuma candidatura da OKEY".
+// ?brand=OKEI digitado errado parecer "nenhuma candidatura da OKEY".
 check("marca real passa", marcaValida("OKEY"), "OKEY");
 check("a outra marca também", marcaValida("LOV_CLUB"), "LOV_CLUB");
 check("marca inventada é ignorada", marcaValida("OKEI"), undefined);
 check("vazio é ignorado", marcaValida(""), undefined);
 check("ausente é ignorado", marcaValida(undefined), undefined);
-// Minúscula NÃO é aceita: o enum do banco é maiúsculo, e aceitar aqui faria o
+// Minúscula não é aceita: o enum do banco é maiúsculo, e aceitar aqui faria o
 // filtro funcionar na URL e falhar no Prisma.
 check("caixa diferente é ignorada", marcaValida("okey"), undefined);
 
@@ -70,26 +70,26 @@ check("aprovadas ÷ total recebido", taxaDeConversao(19, 28), 67.9);
 check("metade é 50%", taxaDeConversao(5, 10), 50);
 check("nenhuma aprovada é 0%", taxaDeConversao(0, 10), 0);
 check("todas aprovadas é 100%", taxaDeConversao(10, 10), 100);
-// Base zero não pode virar NaN: seria o que a tela mostraria no primeiro dia.
+// Base zero não pode virar NaN, que é o que a tela mostraria no primeiro dia.
 check("base zero é 0, não NaN", taxaDeConversao(0, 0), 0);
-// O denominador é o TOTAL, não as decididas: com 2 aprovadas, 2 reprovadas e
-// 6 em análise, a resposta é 20% — não 50%.
+// O denominador é o total, não as decididas: com 2 aprovadas, 2 reprovadas e 6
+// em análise, a resposta é 20%, não 50%.
 check("as em análise contam no denominador", taxaDeConversao(2, 10), 20);
 
 // --- conversão por vendedora ------------------------------------------------
-// O painel "Taxa de conversão por vendedora" soma linhas
-// (vendedora × estado de compra) do groupBy. Dois erros moram aqui: contar o
-// estado errado no numerador e perder a linha sem dona, que tem
-// `sellerId: null` e também aparece no painel.
+// O painel "Taxa de conversão por vendedora" soma linhas de vendedora × estado
+// de compra do groupBy. Dois erros moram aqui: contar o estado errado no
+// numerador e perder a linha sem dona, que tem sellerId: null e também aparece
+// no painel.
 //
-// O NUMERADOR É COMPROU, e só ele. O painel por vendedora falava de APROVAÇÃO
+// O numerador é COMPROU, e só ele. O painel por vendedora falava de aprovação
 // até 29/10/2026, e esta é a diferença que os checks abaixo prendem: uma
-// vendedora com três aprovadas e nenhuma venda converteu ZERO.
+// vendedora com três aprovadas e nenhuma venda converteu zero.
 //
-// AGRUPA POR `purchaseState` desde 30/10/2026, não por status: toda candidatura
-// tem um (a coluna é NOT NULL com default CADENCIA), então o `total` continua
-// sendo tudo que ela recebeu — inclusive o que nem foi analisado, que entra
-// como CADENCIA.
+// Agrupa por purchaseState desde 30/10/2026, não por status. Toda candidatura
+// tem um, porque a coluna é NOT NULL com default CADENCIA, então o total
+// continua sendo tudo que ela recebeu, inclusive o que nem foi analisado, que
+// entra como CADENCIA.
 const linha = (sellerId: string | null, purchaseState: string, n: number) =>
   ({ sellerId, purchaseState, _count: { _all: n } }) as Parameters<
     typeof agrupaPorVendedora
@@ -117,12 +117,12 @@ check(
   ["Ana:0/5=0", "Bia:0/2=0", "Sem vendedora:0/1=0", "Vendedora removida:0/1=0"],
 );
 
-// SÓ COMPROU CONTA NO NUMERADOR, e este é o check que separa as duas taxas.
+// Só COMPROU conta no numerador, e este é o check que separa as duas taxas.
 //
 // Aqui Ana tem 2 que compraram em 5 recebidas: 2/5 = 40%. As outras 3 estão em
-// cadência ou marcadas como não-compra, e nenhuma delas é venda. Somar
-// cadência ao numerador dá um número maior e igualmente plausível na tela, que
-// é o que faz esse defeito sobreviver a uma revisão.
+// cadência ou marcadas como não-compra, e nenhuma delas é venda. Somar cadência
+// ao numerador dá um número maior e igualmente plausível na tela, que é o que faz
+// esse defeito sobreviver a uma revisão.
 check(
   "cadência e não-compra não entram na conversão",
   agrupaPorVendedora(
@@ -141,21 +141,20 @@ check(
   agrupaPorVendedora([linha("v1", "COMPROU", 3)], nomes).map((g) => g.conversao),
   [100],
 );
-// Nenhuma venda: conversão ZERO, mesmo que as três estejam aprovadas e em
-// cadência. É o caso que a taxa de aprovação mostraria como 100% — as duas
-// contas respondem perguntas diferentes, e o painel por vendedora responde a
-// da venda.
+// Nenhuma venda: conversão zero, mesmo que as três estejam aprovadas e em
+// cadência. É o caso que a taxa de aprovação mostraria como 100%. As duas contas
+// respondem perguntas diferentes, e o painel por vendedora responde a da venda.
 check(
   "só em cadência: conversão é 0",
   agrupaPorVendedora([linha("v1", "CADENCIA", 3)], nomes).map((g) => g.conversao),
   [0],
 );
-// "NÃO COMPROU" É DENOMINADOR, NÃO NUMERADOR, e também não desaparece.
+// "Não comprou" é denominador, não numerador, e também não desaparece.
 //
-// Marcar à mão que a lojista não comprou não pode tirá-la das recebidas: a
-// conversão é compraram ÷ RECEBIDAS, e sumir com o denominador faria a taxa
-// SUBIR quando alguém registra uma venda perdida — o indicador melhoraria
-// justamente ao receber má notícia.
+// Marcar à mão que a lojista não comprou não pode tirar ela das recebidas: a
+// conversão é compraram ÷ recebidas, e sumir com o denominador faria a taxa subir
+// quando alguém registra uma venda perdida. O indicador melhoraria justamente ao
+// receber má notícia.
 check(
   "não-compra fica no denominador",
   agrupaPorVendedora(
@@ -164,10 +163,10 @@ check(
   ).map((g) => `${g.comprou}/${g.total}=${g.conversao}`),
   ["1/4=25"],
 );
-// Nenhuma venda em `grupos`: o numerador é zero mesmo com 5 recebidas.
+// Nenhuma venda em grupos: o numerador é zero mesmo com 5 recebidas.
 check("sem COMPROU, o numerador é zero", grupos[0].comprou, 0);
-// `null` não pode ser descartado nem casar com outra vendedora: é a candidatura
-// que chegou pelo link geral sem dona, e o painel precisa mostrá-la.
+// null não pode ser descartado nem casar com outra vendedora: é a candidatura
+// que chegou pelo link geral sem dona, e o painel precisa mostrar ela.
 check("a linha sem dona sobrevive", grupos.find((g) => g.sellerId === null)?.total, 1);
 // Vendedora que saiu da equipe não sai do histórico dela.
 check("id sem nome não vira linha anônima", grupos[3].nome, "Vendedora removida");
@@ -184,13 +183,13 @@ check("todo mês nasce zerado", meses.every((m) => m.total === 0), true);
 check("cada mês tem rótulo", meses.every((m) => m.rotulo.length > 0), true);
 
 // A virada do ano é onde um cálculo de mês quebra: subtrair meses de janeiro
-// precisa voltar para o ano anterior, não produzir mês 0 ou -1.
+// precisa voltar pro ano anterior, não produzir mês 0 ou -1.
 const viraAno = bucketsDeMes(new Date("2026-01-15T12:00:00.000Z"));
 check("a virada do ano volta corretamente", viraAno.map((m) => m.chave), [
   "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01",
 ]);
 
-// Dia 31 não pode "vazar" para o mês seguinte ao recuar os meses.
+// Dia 31 não pode "vazar" pro mês seguinte ao recuar os meses.
 check(
   "fim de mês não desloca os buckets",
   bucketsDeMes(new Date("2026-03-31T23:00:00.000Z")).map((m) => m.chave),
@@ -200,8 +199,8 @@ check(
 // --- período -----------------------------------------------------------------
 check("sem período, nenhum filtro de data", filtroDePeriodo("", ""), {});
 check("sem período (undefined) também", filtroDePeriodo(), {});
-// O último dia escolhido ENTRA. Com `lte` na meia-noite, "até 19/10" perderia
-// tudo que chegou no dia 19 — e quem escolhe a data final está incluindo o dia.
+// O último dia escolhido entra. Com lte na meia-noite, "até 19/10" perderia tudo
+// que chegou no dia 19, e quem escolhe a data final está incluindo o dia.
 check(
   "a data final fecha às 23:59:59",
   (filtroDePeriodo("2026-10-01", "2026-10-19").createdAt as { lte: Date }).lte.getHours(),
@@ -253,10 +252,10 @@ check(
 
 // --- reprovacoes por motivo -------------------------------------------------
 // Substituiu "Ultimas candidaturas" no painel em 22/10/2026. O que esta em jogo
-// e a ORDEM (quem le um painel age sobre as primeiras linhas, e a tela mostra
-// oito dos 34 motivos) e o motivo NULO: escondido, as parcelas nao fechariam com
-// o total de reprovacoes, e diferenca inexplicada num painel e pior que linha a
-// mais.
+// e a ordem, porque quem le um painel age sobre as primeiras linhas e a tela
+// mostra oito dos 34 motivos, e o motivo nulo: escondido, as parcelas nao
+// fechariam com o total de reprovacoes, e diferenca inexplicada num painel e pior
+// que linha a mais.
 const motivos = agrupaPorMotivo([
   { rejectionCode: "02", _count: { _all: 3 } },
   { rejectionCode: null, _count: { _all: 5 } },
@@ -271,23 +270,24 @@ check("empate e desempatado pelo codigo", [motivos[2].code, motivos[3].code], ["
 check("rotulo traz codigo e texto", motivos[0].rotulo, "01 — Sem CNPJ");
 check("reprovada sem codigo aparece como linha", motivos[1].rotulo, "Sem código");
 check("nada reprovado devolve lista vazia", agrupaPorMotivo([]), []);
-// Codigo que saiu da taxonomia: mostrar o cru e mais honesto que sumir com a linha.
+// Codigo que saiu da taxonomia: mostrar o cru e mais honesto que sumir com a
+// linha.
 check(
   "codigo desconhecido nao some do painel",
   agrupaPorMotivo([{ rejectionCode: "99", _count: { _all: 1 } }])[0].rotulo,
   "99 — motivo desconhecido",
 );
-// As parcelas TEM de fechar com o total: e a conta que o painel mostra ao lado
+// As parcelas tem que fechar com o total: e a conta que o painel mostra ao lado
 // de cada linha, em percentual.
 check("as parcelas somam o total de reprovacoes", motivos.reduce((n, m) => n + m.total, 0), 20);
 
-// --- as PONTAS do periodo e o FUSO ------------------------------------------
-// A Analise de Clientes nao tem recorte padrao (03/11/2026): sem `de`/`ate` a
-// tela mostra o historico inteiro, e isso e o `{}` checado acima. O que sobra
-// para proteger e o periodo ESCOLHIDO a mao: `filtroDePeriodo` monta as pontas
-// como meia-noite LOCAL, e montadas em UTC o recorte andaria tres horas no
-// Brasil — a candidatura que chegou as 22h do dia 31 cairia fora de um recorte
-// que termina no dia 31, sem erro nenhum para denunciar isso.
+// --- as pontas do periodo e o fuso ------------------------------------------
+// A Analise de Clientes nao tem recorte padrao (03/11/2026): sem de e ate a tela
+// mostra o historico inteiro, e isso e o {} checado acima. O que sobra pra
+// proteger e o periodo escolhido a mao. O filtroDePeriodo monta as pontas como
+// meia-noite local, e montadas em UTC o recorte andaria tres horas no Brasil: a
+// candidatura que chegou as 22h do dia 31 cairia fora de um recorte que termina
+// no dia 31, sem erro nenhum pra denunciar isso.
 const janela = filtroDePeriodo("2026-10-01", "2026-10-31").createdAt as { gte: Date; lte: Date };
 const noiteDoDia31 = new Date(2026, 9, 31, 22, 30);
 check(
@@ -309,7 +309,7 @@ check("o dia seguinte ao fim nao entra", new Date(2026, 10, 1, 0, 30) <= janela.
 const linhaCidade = (city: string | null, state: string | null, compra: "COMPROU" | "CADENCIA", qtd: number) =>
   ({ city, state, purchaseState: compra as never, _count: { _all: qtd } });
 
-// A ORDEM E A PERGUNTA: o relatorio pede "maior volume de COMPRAS", nao "mais
+// A ordem e a pergunta: o relatorio pede "maior volume de compras", nao "mais
 // candidaturas". Fortaleza tem o dobro de inscricoes e vende menos.
 check(
   "cidade ordena por compras, nao por candidaturas",
@@ -343,8 +343,9 @@ check(
 check("cidade em branco nao vira praca", agruparPorCidade([linhaCidade("", "MA", "COMPROU", 9)]), []);
 check("preposicao fica minuscula", agruparPorCidade([linhaCidade("boa vista do gurupi", "MA", "COMPROU", 1)])[0].cidade, "Boa Vista do Gurupi/MA");
 
-// A FATIA E SOBRE QUEM INFORMOU: candidatura importada nao tem o campo, e
-// deixa-la no denominador faria o Instagram "cair" quando entra um lote antigo.
+// A fatia e sobre quem informou: candidatura importada nao tem o campo, e
+// deixar ela no denominador faria o Instagram "cair" quando entra um lote
+// antigo.
 const canais = agruparPorCanal([
   { foundUs: "INSTAGRAM", _count: { _all: 24 } },
   { foundUs: "INDICACAO", _count: { _all: 6 } },
@@ -355,7 +356,7 @@ check("quem nao informou e contado a parte", [canais.informaram, canais.ignorado
 check("canal desconhecido cai no valor cru", agruparPorCanal([{ foundUs: "TIKTOK", _count: { _all: 1 } }]).canais[0].rotulo, "TIKTOK");
 check("sem canal nenhum nao quebra", agruparPorCanal([]), { canais: [], informaram: 0, ignorados: 0 });
 
-// O campo e TEXTO LIVRE: chegam "2", "Eu", "Dois", "Nenhum".
+// O campo e texto livre: chegam "2", "Eu", "Dois", "Nenhum".
 check("le o numero e ignora o resto", mediaDeFuncionarios(["2", "4", "6"]), { media: 4, considerados: 3, ignorados: 0 });
 check("palavra sem numero fica de fora", mediaDeFuncionarios(["2", "Eu", "Dois", "4"]), { media: 3, considerados: 2, ignorados: 2 });
 check("nulo fica de fora", mediaDeFuncionarios([null, "10"]), { media: 10, considerados: 1, ignorados: 1 });
@@ -363,7 +364,7 @@ check("nulo fica de fora", mediaDeFuncionarios([null, "10"]), { media: 10, consi
 check("valor absurdo nao entra", mediaDeFuncionarios(["20000", "3"]), { media: 3, considerados: 1, ignorados: 1 });
 check("base vazia da zero, nunca NaN", mediaDeFuncionarios([]), { media: 0, considerados: 0, ignorados: 0 });
 
-// O cadastro guarda a FAIXA; a media so pode ser a media dos meios dela.
+// O cadastro guarda a faixa, entao a media so pode ser a media dos meios dela.
 check(
   "media do investimento usa o meio de cada faixa",
   mediaDeInvestimento([
@@ -372,8 +373,8 @@ check(
   ]),
   { media: 4500, considerados: 2, ignorados: 0 },
 );
-// Ponderada pela quantidade, nao media das faixas: 9 na faixa baixa e 1 na
-// alta nao dao o mesmo que 1 e 1.
+// Ponderada pela quantidade, nao media das faixas: 9 na faixa baixa e 1 na alta
+// nao dao o mesmo que 1 e 1.
 check(
   "a media do investimento e ponderada",
   mediaDeInvestimento([
@@ -384,8 +385,8 @@ check(
 );
 check("faixa ausente fica de fora", mediaDeInvestimento([{ investmentBand: null, _count: { _all: 5 } }]), { media: 0, considerados: 0, ignorados: 5 });
 
-// Ponderada pela quantidade de cada dona: quem tem uma aprovada nao pesa igual
-// a quem tem cinquenta.
+// Ponderada pela quantidade de cada dona: quem tem uma aprovada nao pesa igual a
+// quem tem cinquenta.
 check(
   "o acompanhamento e ponderado pela quantidade",
   mediaDeAcompanhamento([
@@ -394,7 +395,7 @@ check(
   ]),
   { media: 19, considerados: 10, ignorados: 0 },
 );
-// Enquanto ninguem sair da regua o bloco fica vazio, e isso e correto: somar
+// Enquanto ninguem sair da regua o bloco fica vazio, e isso e correto. Somar
 // quem ainda esta sendo acompanhado faria a media subir sozinha todo dia.
 check(
   "ninguem saiu da regua ainda da zero",
@@ -403,9 +404,9 @@ check(
 );
 
 // --- apresentacoes ----------------------------------------------------------
-// O balde `null` e o maior de todos enquanto o fluxo do video nao existir: toda
+// O balde null e o maior de todos enquanto o fluxo do video nao existir: toda
 // apresentacao nasce sem ninguem ter perguntado se a cliente confirma. Contar
-// `!== false` faria o cartao nascer inflado, e e por isso que esta linha existe.
+// !== false faria o cartao nascer inflado, e e por isso que esta linha existe.
 check(
   "nulo conta como agendada e NAO como confirmada",
   contagemDeApresentacoes([{ presentationConfirmed: null, _count: { _all: 7 } }]),
@@ -416,7 +417,7 @@ check(
   contagemDeApresentacoes([{ presentationConfirmed: false, _count: { _all: 3 } }]),
   { agendaram: 3, confirmadas: 0 },
 );
-// Os tres baldes juntos: agendaram soma todos, confirmadas so o `true`. E a
+// Os tres baldes juntos: agendaram soma todos, confirmadas so o true. E a
 // invariante que o cartao mostra ("4 de 12"), e ela nao pode inverter.
 check(
   "os tres baldes somam agendadas, e so o true soma confirmadas",

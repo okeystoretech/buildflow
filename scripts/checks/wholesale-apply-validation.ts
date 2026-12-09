@@ -1,10 +1,10 @@
 // Checagem da validação do formulário público de atacado.
 // Rodar com: npx tsx scripts/checks/wholesale-apply-validation.ts
 //
-// O que está em jogo: é a ÚNICA porta de escrita sem sessão deste sistema.
-// Tudo que passa daqui vira linha no banco e arquivo no disco. Campo
-// obrigatório que escapa produz cadastro incompleto para a analista; "Outro"
-// sem texto produz resposta que não informa nada.
+// Esta é a única porta de escrita sem sessão deste sistema. Tudo que passa
+// daqui vira linha no banco e arquivo no disco. Campo obrigatório que escapa
+// produz cadastro incompleto pra analista, e "Outro" sem texto produz resposta
+// que não informa nada.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -41,16 +41,16 @@ const valido = {
   followTime: "6 meses",
   investmentBand: "DE_3_A_5K",
   wantsVisit: "sim",
-  // "nao" no fixture base: a resposta padrão não pede data, então as ~60
-  // checagens que já existiam seguem exercitando o resto sem carregar uma
-  // data que envelheceria o arquivo.
+  // "nao" no fixture base, porque a resposta padrão não pede data, então as ~60
+  // checagens que já existiam seguem exercitando o resto sem carregar uma data
+  // que envelheceria o arquivo.
   wantsPresentation: "nao",
   presentationAt: "",
   cnpj: "11.222.333/0001-81",
 };
 
 check("27 UFs", UF_LIST.length, 27);
-// Contagem nao e assercao: 27 copias de "AC" passariam no teste acima.
+// Contagem nao e assercao, porque 27 copias de "AC" passariam no teste acima.
 check("27 UFs DISTINTAS", new Set(UF_LIST).size, 27);
 check(
   "UF_LIST tem as siglas certas (amostra)",
@@ -67,13 +67,13 @@ if ("ok" in ok) {
   check("wantsVisit vira booleano", ok.clean.wantsVisit, true);
   // Loja física pede foto do espaço (decisão 21).
   check("tipo de imagem pedido", ok.clean.storeImageKind, "ESPACO_FISICO");
-  // A metade `null` dos dois campos `string | null`: fora de "Outro" o texto
+  // A metade null dos dois campos string | null: fora de "Outro" o texto
   // nao e so ignorado, ele e gravado como null.
   check("serviceModelOther fora de OUTRO vira null", ok.clean.serviceModelOther, null);
   check("foundUsOther fora de OUTRO vira null", ok.clean.foundUsOther, null);
 }
 
-// "Outro" escolhido: o texto e MANTIDO nos dois campos.
+// "Outro" escolhido: o texto e mantido nos dois campos.
 const comOutro = validateApplyPayload({
   ...valido,
   serviceModel: "OUTRO",
@@ -132,7 +132,7 @@ check("telefone curto: recusa", "error" in validateApplyPayload({ ...valido, pho
 
 // --- tetos de texto: nada de campo livre sem limite numa porta pública ---
 check("história gigante: recusa", "error" in validateApplyPayload({ ...valido, story: "x".repeat(5000) }), true);
-// Teto exato: 120 passa, 121 nao. O limite tem de recusar quando excedido, e
+// Teto exato: 120 passa, 121 nao. O limite tem que recusar quando excedido, e
 // nao apenas existir na tabela.
 check("nome de 120: passa", "ok" in validateApplyPayload({ ...valido, contactName: "a".repeat(120) }), true);
 check("nome de 121: recusa", "error" in validateApplyPayload({ ...valido, contactName: "a".repeat(121) }), true);
@@ -150,9 +150,9 @@ check(
 
 // --- o objeto inteiro pode não chegar ---
 // O cast existe porque quem chama de verdade é um cliente HTTP: o tipo
-// `Record<string, string>` é promessa do compilador, não do navegador. Sem
-// estas três checagens, a guarda que troca o payload ausente por um vazio não
-// tem rede nenhuma, e a próxima refatoração a apaga como código morto.
+// Record<string, string> é promessa do compilador, não do navegador. Sem estas
+// três checagens, a guarda que troca o payload ausente por um vazio não tem rede
+// nenhuma, e a próxima refatoração apaga ela como código morto.
 for (const [nome, entrada] of [
   ["null", null],
   ["undefined", undefined],
@@ -171,12 +171,12 @@ for (const [nome, entrada] of [
 
 // --- Instagram: gramatica real, e a URL que a lojista cola de verdade -------
 // Antes o campo tinha teto de tamanho e remocao do "@", e nada mais: "minhaloja/"
-// e uma quebra de linha eram gravados como se fossem handle. Sem XSS hoje (os
-// dois renders sao texto JSX, que o React escapa), mas a exposicao e a proxima
-// pessoa que montar `https://instagram.com/${lead.instagram}` e herdar barra,
-// "?" ou newline. A gramatica fecha isso — e a normalizacao existe para que
-// fechar nao transforme "Copiar link do perfil" (o que o celular entrega) numa
-// recusa para quem fez o certo.
+// e uma quebra de linha eram gravados como se fossem handle. Nao da XSS hoje,
+// porque os dois renders sao texto JSX e o React escapa, mas a exposicao e a
+// proxima pessoa que montar `https://instagram.com/${lead.instagram}` e herdar
+// barra, "?" ou newline. A gramatica fecha isso, e a normalizacao existe pra que
+// fechar nao transforme "Copiar link do perfil", o que o celular entrega, numa
+// recusa pra quem fez o certo.
 for (const [nome, entrada, esperado] of [
   ["handle puro", "lojadaana", "lojadaana"],
   ["com arroba", "@lojadaana", "lojadaana"],
@@ -206,20 +206,20 @@ for (const [nome, entrada] of [
 
 
 // --- Apresentação: a pergunta nova e a data condicional -------------------
-// O que está em jogo: esta data vira TAREFA e NOTIFICAÇÃO da vendedora. Data
-// aceita errada produz compromisso no horário errado — e ela confia no card.
+// Esta data vira tarefa e notificação da vendedora. Data aceita errada produz
+// compromisso no horário errado, e ela confia no card.
 
-// O teto de 24 meses torna impossível uma data futura FIXA: "2099" passaria
-// hoje e seria recusada por estar longe demais. Então a data do caminho feliz
-// é relativa (trinta dias à frente) e o resto — passado, teto, minuto corrente
-// — é exercitado por `validarApresentacao` com o "agora" injetado, onde as
-// constantes podem ser fixas sem envelhecer.
+// O teto de 24 meses torna impossível uma data futura fixa: "2099" passaria hoje
+// e seria recusada por estar longe demais. Então a data do caminho feliz é
+// relativa, trinta dias à frente, e o resto, passado, teto e minuto corrente, é
+// exercitado pelo validarApresentacao com o "agora" injetado, onde as constantes
+// podem ser fixas sem envelhecer.
 function daquiAMeses(meses: number, hora = "14:30"): string {
   const d = new Date();
   d.setMonth(d.getMonth() + meses);
-  // Empurra para o proximo dia util: desde 03/12/2026 a validacao recusa
-  // sabado e domingo, e "hoje + 1 mes" cai em fim de semana em dois meses de
-  // cada sete — a checagem falharia conforme a data em que fosse rodada.
+  // Empurra pro proximo dia util: desde 03/12/2026 a validacao recusa sabado e
+  // domingo, e "hoje + 1 mes" cai em fim de semana em dois meses de cada sete,
+  // entao a checagem falharia conforme a data em que fosse rodada.
   while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${hora}`;
@@ -260,10 +260,10 @@ check(
   true,
 );
 
-// O ANCORAMENTO NO FUSO É O CORAÇÃO DESTA FEATURE.
-// "14:30" escolhido pela lojista é 14:30 em Brasília (UTC-3), ou seja 17:30Z.
-// Se alguém trocar `instanteNoFuso` por `new Date(texto)`, num container UTC
-// isto vira 14:30Z e a vendedora aparece três horas depois.
+// O ancoramento no fuso é o coração desta feature.
+// "14:30" escolhido pela lojista é 14:30 em Brasília (UTC-3), ou seja 17:30Z. Se
+// alguém trocar instanteNoFuso por new Date(texto), num container UTC isto vira
+// 14:30Z e a vendedora aparece três horas depois.
 const ancorada = validarApresentacao("2027-03-10T14:30", new Date("2026-11-12T12:00:00.000Z"));
 check(
   "14:30 de Brasília é 17:30 UTC",
@@ -271,7 +271,7 @@ check(
   "2027-03-10T17:30:00.000Z",
 );
 
-// "não" APAGA a data: respondeu sim, escolheu, voltou e trocou para não.
+// "não" apaga a data: respondeu sim, escolheu, voltou e trocou pra não.
 const trocou = validateApplyPayload({
   ...valido,
   wantsPresentation: "nao",
@@ -308,8 +308,8 @@ for (const [nome, entrada] of [
   );
 }
 
-// `validarApresentacao` direto, com o "agora" injetado: é o teto de 24 meses,
-// que não dá para exercitar por uma constante fixa sem o arquivo envelhecer.
+// O validarApresentacao direto, com o "agora" injetado: é o teto de 24 meses,
+// que não dá pra exercitar por uma constante fixa sem o arquivo envelhecer.
 const agora = new Date("2026-11-12T12:00:00.000Z");
 check(
   "26 meses à frente: recusa",
@@ -317,27 +317,27 @@ check(
   true,
 );
 check(
-  // 12/10/2028 e uma QUINTA e 10:30 e um slot da grade: desde 03/12/2026 a
-  // validacao tambem recusa horario fora da grade, entao um "10:00" aqui
-  // passaria a falhar pelo motivo errado e o teto de 24 meses ficaria sem
-  // checagem nenhuma.
+  // 12/10/2028 e uma quinta e 10:30 e um slot da grade: desde 03/12/2026 a
+  // validacao tambem recusa horario fora da grade, entao um "10:00" aqui passaria
+  // a falhar pelo motivo errado e o teto de 24 meses ficaria sem checagem
+  // nenhuma.
   "23 meses à frente: passa",
   "quando" in validarApresentacao("2028-10-12T10:30", agora),
   true,
 );
 check(
-  // 09:30 em Sao Paulo e exatamente o "agora" de 12:30 UTC — slot da grade, e
-  // o que esta em jogo aqui e a tolerancia de 60s do passado.
+  // 09:30 em Sao Paulo e exatamente o "agora" de 12:30 UTC, slot da grade, e o
+  // que esta em jogo aqui e a tolerancia de 60s do passado.
   "o minuto corrente ainda vale",
   "quando" in validarApresentacao("2026-11-12T09:30", new Date("2026-11-12T12:30:00.000Z")),
   true,
 );
 
 // --- a grade do Comercial, conferida no servidor ---------------------------
-// A PORTA DOS FUNDOS QUE ISTO FECHA: o calendario do formulario so oferece dia
-// util e horario cheio da grade, mas quem manda o POST direto nao passa por
-// ele. Antes destas linhas, "domingo as 03:40" nascia como tarefa na agenda da
-// vendedora, calado.
+// A porta dos fundos que isto fecha: o calendario do formulario so oferece dia
+// util e horario cheio da grade, mas quem manda o POST direto nao passa por ele.
+// Antes destas linhas, "domingo as 03:40" nascia como tarefa na agenda da
+// vendedora, caladinho.
 check(
   "domingo, ainda que em horario de grade: recusa",
   "error" in validarApresentacao("2026-11-15T14:30", agora),
@@ -364,16 +364,16 @@ check(
   true,
 );
 
-// --- o rotulo do erro existe na TELA ---------------------------------------
-// Por que ler o TSX como texto: o servidor recusa campo por campo e NOMEIA o
+// --- o rotulo do erro existe na tela ---------------------------------------
+// Por que ler o TSX como texto: o servidor recusa campo por campo e nomeia o
 // campo na mensagem. Enquanto os nomes eram internos ("Nome completo", "Tempo de
-// mercado"), a lojista lia uma instrucao para preencher um campo que a pagina
-// nao tem — a tela pergunta "Como podemos te chamar?". Nenhum tipo pega isso: as
-// duas pontas sao strings e compilam divergentes. Entao a checagem le o
-// `rotulo=` de cada campo no formulario e compara.
+// mercado"), a lojista lia uma instrucao pra preencher um campo que a pagina nao
+// tem, porque a tela pergunta "Como podemos te chamar?". Tipo nenhum pega isso:
+// as duas pontas sao strings e compilam divergentes. Entao a checagem le o
+// rotulo= de cada campo no formulario e compara.
 //
-// Normalizacao: a tela acrescenta afordancia visual que nao e nome do campo —
-// dois-pontos no fim e o "(@)" do Instagram. Os dois lados passam pela MESMA
+// Normalizacao: a tela acrescenta afordancia visual que nao e nome do campo,
+// dois-pontos no fim e o "(@)" do Instagram. Os dois lados passam pela mesma
 // normalizacao, senao a checagem estaria testando pontuacao.
 const formulario = readFileSync(
   path.resolve(__dirname, "../../src/app/atacado/[marca]/apply-form.tsx"),
@@ -384,15 +384,15 @@ function normalizarRotulo(s: string): string {
   return s.replace(/\s*\(@\)\s*$/, "").replace(/\s*:\s*$/, "").trim();
 }
 
-// Procedural, e nao um regex unico: com alternancia, o motor casa na posicao
-// mais A ESQUERDA que satisfaz QUALQUER alternativa, entao `rotulo=...campo="X"`
-// casava o rotulo do bloco ANTERIOR e a checagem acusava divergencia falsa.
-// Aqui o campo e ancora e a busca nao atravessa outro `campo="`.
+// Procedural, e nao um regex unico: com alternancia, o motor casa na posicao mais
+// a esquerda que satisfaz qualquer alternativa, entao `rotulo=...campo="X"` casava
+// o rotulo do bloco anterior e a checagem acusava divergencia falsa. Aqui o campo
+// e ancora e a busca nao atravessa outro `campo="`.
 function rotuloNaTela(campo: string): string | null {
   const ancora = formulario.indexOf(`campo="${campo}"`);
   if (ancora < 0) return null;
   const inicio = ancora + `campo="${campo}"`.length;
-  // Só até o próximo `campo="`, para nunca pegar o rótulo do bloco seguinte.
+  // Só até o próximo `campo="`, pra nunca pegar o rótulo do bloco seguinte.
   const proximo = formulario.indexOf('campo="', inicio);
   const fim = proximo < 0 ? formulario.length : proximo;
   const achado = /rotulo="([^"]*)"/.exec(formulario.slice(inicio, fim));

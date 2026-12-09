@@ -1,11 +1,11 @@
 import { normalizePhone } from "@/lib/phone";
 
 /**
- * Identidade da candidata: as duas chaves pelas quais um cadastro repetido é
- * reconhecido (decisão 9).
+ * Identidade da candidata: as duas chaves pelas quais eu reconheço um cadastro
+ * repetido (decisão 9).
  *
- * Existe porque normalização é o defeito mais silencioso que há: o aviso
- * simplesmente não aparece, e ninguém descobre que ele deveria ter aparecido.
+ * Existe porque normalização é o defeito mais silencioso que há. O aviso não
+ * aparece, e ninguém descobre que ele deveria ter aparecido.
  */
 
 /** Só os dígitos. É a forma gravada no banco e a chave de comparação. */
@@ -16,10 +16,10 @@ export function normalizeCnpj(value: string): string {
 /**
  * CNPJ válido pelos dígitos verificadores (módulo 11).
  *
- * O projeto só conferia o COMPRIMENTO (14) em `actions/cnpj.ts`. Aqui a conta
- * é feita porque o CNPJ é o campo de validação do cadastro, e os códigos 02 e
- * 05 descrevem conferência humana a partir de um número que já faça sentido —
- * não vale ocupar a analista com dígito digitado errado.
+ * Em `actions/cnpj.ts` o projeto só conferia o comprimento, 14. Aqui eu faço a
+ * conta porque o CNPJ é o campo de validação do cadastro, e os códigos 02 e 05
+ * descrevem conferência humana a partir de um número que já faça sentido. Não
+ * vale ocupar a analista com dígito digitado errado.
  */
 export function isValidCnpj(value: string): boolean {
   const d = normalizeCnpj(value);
@@ -53,18 +53,18 @@ export function formatCnpj(digits: string): string {
 /**
  * Todas as grafias pelas quais este telefone pode estar gravado em outro lead.
  *
- * O NONO DÍGITO é o mesmo defeito que quebrou o envio por WhatsApp em 09/2026:
- * número brasileiro registrado antes dele existe nas duas formas, e comparar
- * só a forma recebida faz o mesmo telefone não casar consigo mesmo. Então a
- * busca procura pelas duas.
+ * O nono dígito é o mesmo defeito que quebrou o envio por WhatsApp em 09/2026.
+ * Número brasileiro registrado antes dele existe nas duas formas, e comparar só
+ * a forma recebida faz o mesmo telefone não casar consigo mesmo. Então eu
+ * procuro pelas duas.
  *
- * A variante só é gerada para celular (8 dígitos após o DDD começando por
- * 6–9, ou 9 dígitos começando por 9). Fixo não ganha chave inventada.
+ * A variante só sai para celular (8 dígitos após o DDD começando por 6–9, ou 9
+ * dígitos começando por 9). Fixo não ganha chave inventada.
  *
  * A entrada passa por `normalizePhone` de `@/lib/phone`, para que o código do
- * país e a armadilha do DDD 55 sejam tratados em um único lugar. Duplicar essa
- * lógica aqui foi exatamente o que produziu o bug de lista vazia: "5511988887777"
- * virava 13 dígitos, nenhuma chave, e o aviso sumia sem erro.
+ * país e a armadilha do DDD 55 fiquem num lugar só. Duplicar essa lógica aqui
+ * foi o que produziu o bug de lista vazia: "5511988887777" virava 13 dígitos,
+ * nenhuma chave, e o aviso sumia sem erro.
  */
 export function phoneMatchKeys(digits: string): string[] {
   const d = normalizePhone(digits || "");
@@ -74,11 +74,11 @@ export function phoneMatchKeys(digits: string): string[] {
 
   if (resto.length === 9 && resto.startsWith("9")) {
     const semNono = resto.slice(1);
-    // O nono digito foi prefixado a celulares de 8 digitos, que comecavam em
+    // O nono digito entrou na frente de celular de 8 digitos, que comecava em
     // 6-9. Se o que sobra depois do 9 nao comeca em 6-9, este numero nunca teve
-    // forma de 8 digitos: emitir a variante inventaria outro assinante (e, pior,
-    // quebraria a simetria — "11933334444" acharia "1133334444", mas nao o
-    // contrario, e o aviso de repetido falharia num dos dois sentidos, calado).
+    // forma de 8 digitos. Emitir a variante inventaria outro assinante. E pior,
+    // quebraria a simetria: "11933334444" acharia "1133334444", mas nao o
+    // contrario, e o aviso de repetido falharia num dos dois sentidos, calado.
     if (/^[6-9]/.test(semNono)) return [d, `${ddd}${semNono}`];
     return [d];
   }

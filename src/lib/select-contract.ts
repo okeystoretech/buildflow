@@ -1,15 +1,15 @@
 /**
- * SELECT — regras puras do contrato de serviço.
+ * Select: regras puras do contrato de serviço.
  *
  * Sem Prisma e sem rede: tudo aqui é função de entrada → saída, para poder ser
  * verificado por script (scripts/checks/select-contract.ts) sem subir banco.
  * As Server Actions importam daqui; nenhuma delas recalcula data ou parcela
  * por conta própria.
  *
- * DATAS SÃO UTC DE PROPÓSITO. `startDate`, `endDate`, `closedAt` e `dueDate`
+ * As datas são UTC de propósito. `startDate`, `endDate`, `closedAt` e `dueDate`
  * são colunas DATE no Postgres, e o Prisma as devolve como meia-noite UTC.
  * Fazer a aritmética em horário local faria o contrato que começa dia 1º virar
- * dia 30 no fuso de Brasília — e o "começa no fim do anterior" pararia de
+ * dia 30 no fuso de Brasília, e o "começa no fim do anterior" pararia de
  * fechar por um dia.
  */
 
@@ -43,7 +43,7 @@ export function formatDayBR(d: Date): string {
 }
 
 /**
- * Soma MESES DE CALENDÁRIO, recuando para o último dia quando o mês de destino
+ * Soma meses de calendário, recuando para o último dia quando o mês de destino
  * é mais curto: 31/01 + 1 mês = 28/02 (29/02 em ano bissexto), 31/03 + 1 mês =
  * 30/04. Sem esse recuo o Date nativo transborda para o mês seguinte e um
  * contrato assinado dia 31 venceria dia 1º ou 3º.
@@ -60,10 +60,10 @@ export function addMonthsClamped(date: Date, months: number): Date {
 }
 
 /**
- * Fim do contrato: INÍCIO + validade em meses de calendário.
+ * Fim do contrato: início + validade em meses de calendário.
  * 01/03/2026 com 12 meses termina em 01/03/2027.
  *
- * O fim é EXCLUSIVO: o dia do fim já não é coberto, e por isso um Select novo
+ * O fim é exclusivo: o dia do fim já não é coberto, e por isso um Select novo
  * pode começar exatamente nele sem sobreposição.
  */
 export function contractEndDate(start: Date, validityMonths: number): Date {
@@ -76,7 +76,7 @@ export function effectiveEnd(c: { endDate: Date; closedAt?: Date | null }): Date
 }
 
 export interface InstallmentPlanItem {
-  /** Número DENTRO DO CONTRATO (1..validade), não a posição na lista gerada. */
+  /** Número dentro do contrato (1..validade), não a posição na lista gerada. */
   number: number;
   dueDate: Date;
   amount: number;
@@ -86,11 +86,11 @@ export interface InstallmentPlanItem {
  * Plano de parcelas de uma adesão.
  *
  * Uma parcela por mês de validade, vencendo no dia do início. As de vencimento
- * JÁ PASSADO não são geradas: um contrato retroativo não nasce cobrando meses
+ * já passado não são geradas: um contrato retroativo não nasce cobrando meses
  * que ninguém combinou de cobrar agora.
  *
  * Consequência que a tela precisa respeitar: a soma das parcelas é
- * `mensalidade × meses restantes` e NÃO o valor do contrato. São dois números
+ * `mensalidade × meses restantes` e não o valor do contrato. São dois números
  * diferentes, e o painel do Financeiro mostra os dois em linhas separadas.
  */
 export function buildInstallmentPlan(args: {
@@ -188,12 +188,12 @@ export type AdesaoKind =
   | { kind: "BLOQUEADO"; reason: string; blocking?: ExistingContract };
 
 /**
- * Decide o que a adesão significa diante dos contratos ATIVOS da cliente.
+ * Decide o que a adesão significa diante dos contratos ativos da cliente.
  *
- * O caso que a spec original não cobria: a cliente pode ter DOIS contratos
+ * O caso que a spec original não cobria: a cliente pode ter dois contratos
  * ativos ao mesmo tempo, porque a renovação pode ser cadastrada antes de o
  * atual acabar. Se chega uma troca com início anterior ao começo da renovação,
- * não há resposta boa — encerrar a renovação em cascata apagaria em silêncio um
+ * não há resposta boa. Encerrar a renovação em cascata apagaria em silêncio um
  * contrato que alguém cadastrou de propósito. Então bloqueia e manda cancelar.
  */
 export function classifyAdesao(args: {
@@ -202,14 +202,14 @@ export function classifyAdesao(args: {
 }): AdesaoKind {
   const { start } = args;
 
-  // Contrato que COBRE a data de início da nova adesão.
+  // Contrato que cobre a data de início da nova adesão.
   const vigente = args.actives.find(
     (c) =>
       c.startDate.getTime() <= start.getTime() &&
       start.getTime() < effectiveEnd(c).getTime(),
   );
 
-  // Contrato que começa DEPOIS da nova adesão (renovação já agendada).
+  // Contrato que começa depois da nova adesão (renovação já agendada).
   const futuro = args.actives
     .filter((c) => c.startDate.getTime() > start.getTime())
     .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())[0];
@@ -263,7 +263,7 @@ export interface CycleWindow {
 /**
  * Ciclo mensal do contrato que contém `reference`.
  *
- * O mínimo de compras é contratual, e o contrato começa no dia do início — não
+ * O mínimo de compras é contratual, e o contrato começa no dia do início, não
  * no dia 1º. Um Select que começa dia 15 conta de 15 a 14 do mês seguinte.
  * Fora da vigência, devolve null.
  */
@@ -275,8 +275,8 @@ export function cycleWindowFor(
   if (reference.getTime() < contract.startDate.getTime()) return null;
   if (reference.getTime() >= fim.getTime()) return null;
 
-  // Estimativa pela diferença de meses, depois ajuste de no máximo um passo —
-  // o recuo de último dia do mês pode deslocar a conta em um.
+  // Estimativa pela diferença de meses, depois ajuste de no máximo um passo: o
+  // recuo de último dia do mês pode deslocar a conta em um.
   const bruto =
     (reference.getUTCFullYear() - contract.startDate.getUTCFullYear()) * 12 +
     (reference.getUTCMonth() - contract.startDate.getUTCMonth());
@@ -301,7 +301,7 @@ export function money(n: number): number {
 /**
  * Mensalidade do Build.Sales, embutida na mensalidade de TODO plano Select.
  *
- * `SelectPlan.monthlyAmount` guarda o valor BASE do plano, SEM esta parcela —
+ * `SelectPlan.monthlyAmount` guarda o valor base do plano, sem esta parcela, e
  * quem ler a tabela direto precisa saber disso. A soma acontece uma única vez,
  * em `resolveValues`, e vale igual para os quatro planos: nos três de tabela
  * sobre o valor cadastrado, e no negociado sobre o valor digitado na adesão.
@@ -310,7 +310,7 @@ export function money(n: number): number {
  * mesmo preço, nos quatro. Quatro colunas convidariam os quatro a divergirem,
  * e um reajuste do Build.Sales teria de ser lembrado em quatro lugares.
  *
- * O valor NÃO aparece na lista de benefícios: ele está incorporado à
+ * O valor não aparece na lista de benefícios: ele está incorporado à
  * mensalidade, e exibi-lo ali sugeria uma cobrança à parte que não existe.
  */
 export const BUILD_SALES_MONTHLY = 67;
@@ -348,10 +348,10 @@ export interface AllocationResult {
 
 /**
  * Distribui um pagamento a partir de uma parcela, derramando o excedente nas
- * seguintes — a cliente que paga R$ 700 numa mensalidade de R$ 500 adianta
+ * seguintes: a cliente que paga R$ 700 numa mensalidade de R$ 500 adianta
  * R$ 200 da próxima.
  *
- * A cascata anda SÓ PARA A FRENTE, a partir da parcela escolhida. Parcelas
+ * A cascata anda só para a frente, a partir da parcela escolhida. Parcelas
  * anteriores em aberto não são tocadas mesmo que existam: quem registra
  * escolheu aquela parcela de propósito, e deixar o dinheiro pular para trás
  * sozinho tiraria dele o controle do que acabou de lançar.
@@ -407,24 +407,24 @@ export interface ResponsibleCandidate {
 /**
  * Decide qual usuário fica como responsável por uma adesão.
  *
- * Esta função existe porque o responsável DEIXOU de sair da sessão: Gestão e
+ * Esta função existe porque o responsável deixou de sair da sessão: Gestão e
  * Financeiro agora escolhem um vendedor, e a escolha chega pelo navegador.
- * Todo valor que vem do navegador é suspeito, e aqui está a regra inteira —
+ * Todo valor que vem do navegador é suspeito, e aqui está a regra inteira,
  * pura, sem banco, para poder ser coberta por checagem.
  *
  * Duas regras, nesta ordem:
  *
  * 1. **Quem é de VENDAS não escolhe.** O responsável é o próprio usuário, e um
- *    `chosenId` enviado no payload é IGNORADO, não recusado. Ignorar em vez de
+ *    `chosenId` enviado no payload é ignorado, não recusado. Ignorar em vez de
  *    recusar é de propósito: a tela de Vendas não manda o campo, então um id
- *    chegando ali só pode vir de requisição forjada — e a resposta certa a ela
+ *    chegando ali só pode vir de requisição forjada, e a resposta certa a ela
  *    é gravar a venda no nome de quem está logado, não devolver uma pista.
  *
- * 2. **Gestão e Financeiro escolhem, obrigatoriamente, um vendedor ATIVO.**
+ * 2. **Gestão e Financeiro escolhem, obrigatoriamente, um vendedor ativo.**
  *    Eles próprios não são elegíveis: o perfil deles não é VENDAS, e a regra é
  *    que todo Select pertença a um vendedor.
  *
- * O id devolvido é o da LINHA CARREGADA do banco, nunca o texto recebido. Se os
+ * O id devolvido é o da linha carregada do banco, nunca o texto recebido. Se os
  * dois divergirem, quem chamou leu o usuário errado e nada é gravado.
  */
 export function resolveResponsibleId(args: {
@@ -467,7 +467,7 @@ export function resolveResponsibleId(args: {
  *
  * Mora aqui, e não dentro de uma action, porque três lugares precisam dele
  * (adesão, pagamento e cadastro de plano) e três cópias acabariam divergindo
- * em qual formato aceitam — com a Gestão cadastrando um valor que a adesão lê
+ * em qual formato aceitam, com a Gestão cadastrando um valor que a adesão lê
  * diferente.
  *
  * As regras, nesta ordem:
@@ -476,7 +476,7 @@ export function resolveResponsibleId(args: {
  *    `"1.297,50"` → 1297.5
  * 2. **Só vírgula** → decimal. `"797,50"` → 797.5
  * 3. **Só ponto** → ambíguo, e é onde estava um defeito de 100×: a versão
- *    anterior apagava TODO ponto, e `"1297.50"` virava 129750 — alguém
+ *    anterior apagava todo ponto, e `"1297.50"` virava 129750: alguém
  *    registrava R$ 79.750 pensando ter digitado R$ 797,50, sem aviso nenhum.
  *    O desempate é pelo número de casas depois do último ponto: **1 ou 2 casas
  *    é decimal** (`"797.5"` → 797.5), **3 casas é milhar** (`"1.297"` → 1297,
@@ -511,7 +511,7 @@ export function parseMoney(raw: string | undefined): number | null {
 // Cadastro de plano
 // ---------------------------------------------------------------------------
 
-/** Teto do nome do plano. RECUSA o excesso: o nome vira `planNameSnapshot`. */
+/** Teto do nome do plano. Recusa o excesso: o nome vira `planNameSnapshot`. */
 export const MAX_PLAN_NAME = 120;
 /** Teto de cada valor, igual ao da adesão (a coluna é DECIMAL(10,2)). */
 const MAX_PLAN_VALUE = 9_999_999;
@@ -521,7 +521,7 @@ export interface PlanFormInput {
   /** true: validade, mensalidade e mínimo são digitados em cada adesão. */
   editableValues: boolean;
   validityMonths: string;
-  /** Mensalidade BASE, SEM o Build.Sales. */
+  /** Mensalidade base, sem o Build.Sales. */
   monthlyAmount: string;
   minMonthlyPurchase: string;
 }
@@ -538,23 +538,23 @@ export interface ResolvedPlan {
 /**
  * Valida o cadastro de um plano e devolve o que vai ao banco.
  *
- * Por que é uma função própria, e pura: um plano gravado sem valores APARECE na
- * lista do Novo Select e só falha quando alguém clica em Revisar — "O plano não
- * tem valores cadastrados", com o formulário todo preenchido. Os limites daqui
- * são deliberadamente os MESMOS de `resolveValues`; se divergirem, a Gestão
+ * Por que é uma função própria, e pura: um plano gravado sem valores aparece na
+ * lista do Novo Select e só falha quando alguém clica em Revisar, com "O plano
+ * não tem valores cadastrados" e o formulário todo preenchido. Os limites daqui
+ * são deliberadamente os mesmos de `resolveValues`; se divergirem, a Gestão
  * cadastra um plano que a adesão recusa.
  *
  * O par (negociado × valores) é decidido junto, nunca em metade:
  *
- * - **Negociado** (`editableValues`): mensalidade e mínimo gravam NULOS, mesmo
- *   que a tela mande números. Guardar um valor de tabela num plano que não tem
+ * - **Negociado** (`editableValues`): mensalidade e mínimo gravam nulos, mesmo
+ *   que a tela mande números. Guardar valor de tabela num plano que não tem
  *   tabela deixaria no banco um número que ninguém usa e todo mundo acredita.
  * - **De tabela**: os dois são obrigatórios e positivos.
  *
- * A VALIDADE é obrigatória nos dois casos — no negociado ela é o padrão
+ * A validade é obrigatória nos dois casos: no negociado ela é o padrão
  * sugerido na adesão, e a coluna do banco não aceita nulo.
  *
- * A mensalidade é a BASE, sem o Build.Sales: quem cadastra 597 faz a cliente
+ * A mensalidade é a base, sem o Build.Sales: quem cadastra 597 faz a cliente
  * pagar 664. Ver BUILD_SALES_MONTHLY.
  */
 export function resolvePlanForm(

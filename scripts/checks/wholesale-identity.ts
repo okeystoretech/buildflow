@@ -1,10 +1,9 @@
 // Checagem da normalização que faz o aviso de cadastro repetido funcionar.
 // Rodar com: npx tsx scripts/checks/wholesale-identity.ts
 //
-// O que está em jogo: o aviso da decisão 9 compara CNPJ e telefone entre
-// leads. Duas grafias do mesmo número não casam, e o alerta que deveria
-// proteger a equipe simplesmente não aparece — calado, como todo defeito de
-// normalização.
+// O aviso da decisão 9 compara CNPJ e telefone entre leads. Duas grafias do
+// mesmo número não casam, e o alerta que deveria proteger a equipe não
+// aparece. Calado, como todo defeito de normalização.
 import {
   normalizeCnpj,
   isValidCnpj,
@@ -21,7 +20,7 @@ function check(nome: string, obtido: unknown, esperado: unknown) {
   }
 }
 
-// --- Review Focus 1: mesma empresa, grafias diferentes ---
+// --- foco 1 da revisão: mesma empresa, grafias diferentes ---
 check("CNPJ pontuado vira dígitos", normalizeCnpj("11.222.333/0001-81"), "11222333000181");
 check("CNPJ já em dígitos não muda", normalizeCnpj("11222333000181"), "11222333000181");
 check("CNPJ com espaços", normalizeCnpj(" 11 222 333 0001 81 "), "11222333000181");
@@ -42,13 +41,13 @@ check("zeros", isValidCnpj("00000000000000"), false);
 check("vazio", isValidCnpj(""), false);
 check("texto", isValidCnpj("não tenho"), false);
 
-// CNPJ real dos Correios. O PRIMEIRO digito verificador dele e 0, entao este
+// CNPJ real dos Correios. O primeiro digito verificador dele e 0, entao este
 // caso e o unico que exercita o ramo `resto < 2 -> 0` de calcDigito.
 check("CNPJ valido cujo digito verificador e 0", isValidCnpj("34.028.316/0001-03"), true);
 
 check("formatação de exibição", formatCnpj("11222333000181"), "11.222.333/0001-81");
 
-// --- Review Focus 2: o nono dígito, o mesmo defeito que quebrou o WhatsApp ---
+// --- foco 2 da revisão: o nono dígito, o mesmo defeito que quebrou o WhatsApp ---
 check(
   "celular com 9 gera as duas chaves",
   phoneMatchKeys("11988887777"),
@@ -75,8 +74,8 @@ check(
   phoneMatchKeys("+55 (11) 98888-7777"),
   ["11988887777", "1188887777"],
 );
-// A ARMADILHA: 11 digitos comecando com 55 e DDD 55 (Santa Maria/RS), NAO
-// codigo de pais. Um slice(2) ingenuo quebraria aqui — e so passa porque a
+// A armadilha: 11 digitos comecando com 55 e DDD 55 (Santa Maria/RS), nao
+// codigo de pais. Um slice(2) ingenuo quebraria aqui. So passa porque a
 // normalizacao vem de @/lib/phone, que so corta o 55 em 12 ou 13 digitos.
 check(
   "DDD 55 nao e confundido com codigo de pais",

@@ -1,45 +1,45 @@
 /* ============================================================================
-   Mundo visual da LP de atacado — /atacado/[marca]
+   Mundo visual da LP de atacado: /atacado/[marca]
    ============================================================================
 
-   POR QUE ESTE ARQUIVO EXISTE SEPARADO DO globals.css
+   Por que este arquivo existe separado do globals.css
    A LP é pública e não veste a cara do dashboard (decisão 30). Este CSS só
    carrega nesta rota, então tudo aqui pode ser escopado em
-   [data-world="atacado"] sem risco de vazar para as 20+ telas internas. O
-   globals.css e o tailwind.config.ts NÃO mudam por causa desta página — a
-   isolação foi provada servindo as duas e comparando, e o que a preserva é
-   usar os MESMOS NOMES de token com valores diferentes.
+   [data-world="atacado"] sem risco de vazar pras 20+ telas internas. O
+   globals.css e o tailwind.config.ts não mudam por causa desta página: a
+   isolação foi provada servindo as duas e comparando, e o que preserva ela é
+   usar os mesmos nomes de token com valores diferentes.
 
-   DIREÇÃO
+   Direção
    Fixada pelo dono através de um HTML de referência: osso e taupe, bronze como
    único acento, Playfair Display nos títulos e Manrope no corpo, réguas de 1px
    em vez de cartões com sombra. Editorial de alfaiataria, não SaaS.
 
-   AS TRÊS ARMADILHAS DESTE MUNDO, documentadas porque custaram rodadas:
-   1. O @import/@font-face precisa vir antes de qualquer regra, ou o CSS
-      descarta em silêncio. Aqui as fontes são AUTO-HOSPEDADAS (public/fonts),
-      não puxadas do CDN do Google: a auditoria de 15/10 mostrou que o import
-      em runtime entrega o IP de cada visitante a um terceiro (transferência
-      internacional sob a LGPD) e custa três idas e voltas em série antes do
-      nome da marca pintar — numa página que a lojista abre em dados móveis.
+   As três armadilhas deste mundo, documentadas porque custaram rodadas:
+   1. O @import e o @font-face precisam vir antes de qualquer regra, ou o CSS
+      descarta em silêncio. Aqui as fontes são auto-hospedadas, em public/fonts,
+      e não puxadas do CDN do Google: a auditoria de 15/10 mostrou que o import
+      em runtime entrega o IP de cada visitante pra um terceiro, transferência
+      internacional sob a LGPD, e custa três idas e voltas em série antes do
+      nome da marca pintar, numa página que a lojista abre em dados móveis.
    2. O <body> é pintado pelo globals.css a partir do --background resolvido
       contra html.dark. O wrapper só pinta a si mesmo, então o overscroll do
       iOS revela o fundo escuro do dashboard por baixo. Daí o body:has().
    3. color-scheme: light. O globals.css declara "light dark" no <html> e a
       classe .dark vive no <html>, então sem isto a barra de rolagem, os
       controles de formulário e o autofill desta página seguem o tema do
-      dashboard — numa página cujo conteúdo principal é um cadastro.
+      dashboard, numa página cujo conteúdo principal é um cadastro.
    ========================================================================= */
 
 @font-face {
   font-family: "Playfair LP";
-  /* Três entradas para o MESMO arquivo, e a ordem importa. `woff2-variations` é
-     descritor legado (Safari 10–13), removido de CSS Fonts 4 em favor de
-     `format("woff2") tech(variations)`. O UA PULA a entrada cujo format() ele
-     não reconhece — e com uma entrada só, não reconhecer significava @font-face
-     sem fonte usável: com font-display: swap ninguém vê erro, a página
-     simplesmente aparece em Georgia, e toda a direção visual mora nestas duas
-     famílias. Fallback final sem tech() para quem não entende nenhum dos dois. */
+  /* Três entradas pro mesmo arquivo, e a ordem importa. woff2-variations é
+     descritor legado, de Safari 10 a 13, removido de CSS Fonts 4 em favor de
+     format("woff2") tech(variations). O UA pula a entrada cujo format() ele não
+     reconhece, e com uma entrada só, não reconhecer significava @font-face sem
+     fonte usável: com font-display: swap ninguém vê erro, a página simplesmente
+     aparece em Georgia, e toda a direção visual mora nestas duas famílias.
+     Fallback final sem tech() pra quem não entende nenhum dos dois. */
   src:
     url("/fonts/atacado/playfair-latin.woff2") format("woff2") tech(variations),
     url("/fonts/atacado/playfair-latin.woff2") format("woff2-variations"),
@@ -47,7 +47,7 @@
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
-  /* Só latin: o pt-BR inteiro (ã, ç, õ, ê) cabe em U+0000-00FF. Carregar
+  /* Só latin: o pt-BR inteiro, com ã, ç, õ e ê, cabe em U+0000-00FF. Carregar
      latin-ext seria peso por acentuação que esta página nunca escreve. */
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122;
 }
@@ -68,8 +68,8 @@
 /* ---------------------------------------------------------------------------
    1. TOKENS DO MUNDO
    Mesmos nomes do globals.css, valores da marca. Os doze que antes herdavam
-   valor escuro (popover, secondary, muted, accent, destructive, input, ring e
-   seus foregrounds) estão TODOS redeclarados: o formulário usa
+   valor escuro (popover, secondary, muted, accent, destructive, input, ring e os
+   foregrounds deles) estão todos redeclarados: o formulário usa
    text-muted-foreground, bg-secondary, border-input, ring-* e text-destructive,
    e sem isto cada um renderiza um azul de dashboard dentro de uma página clara.
    ------------------------------------------------------------------------ */
@@ -90,21 +90,21 @@
   --secondary: 37 32% 92%; /* #F1ECE4 superfície alternada */
   --secondary-foreground: 33 8% 27%;
   --muted: 37 32% 92%;
-  --muted-foreground: 33 8% 27%; /* #4b4640 — 7,4:1 sobre o osso */
+  --muted-foreground: 33 8% 27%; /* #4b4640, 7,4:1 sobre o osso */
 
   /* Bronze: o único acento saturado. Em réguas, pontos e numerais grandes. */
-  --accent: 36 30% 51%; /* #A88B5E — 3,07:1 sobre osso: NUNCA em texto pequeno */
+  --accent: 36 30% 51%; /* #A88B5E, 3,07:1 sobre osso: nunca em texto pequeno */
   --accent-foreground: 30 33% 6%; /* texto escuro sobre bronze, como o âmbar da casa */
 
-  /* Bronze de TEXTO. Escurecido até 4,79:1 sobre a superfície ALTERNADA
-     (--secondary, #F1ECE4), e não sobre o osso: medido no navegador, os
+  /* Bronze de texto. Escurecido até 4,79:1 sobre a superfície alternada, o
+     --secondary #F1ECE4, e não sobre o osso: medido no navegador, os
      micro-rótulos das métricas vivem nos cards dessa superfície, onde o valor
-     anterior (36% 39%, #86693F) dava 4,24:1 — reprovado para 11px. Sobre o
-     osso este valor dá 5,30:1. O teto a respeitar é sempre o fundo mais
-     escuro em que o token aparece, não o mais claro.
-     Os micro-rótulos em caixa alta da referência são 11px — com o bronze claro
-     (--accent, 3,07:1) eles falhariam em todo critério, e micro-rótulo
-     ilegível é ornamento. */
+     anterior (36% 39%, #86693F) dava 4,24:1, reprovado pra 11px. Sobre o osso
+     este valor dá 5,30:1. O teto a respeitar é sempre o fundo mais escuro em que
+     o token aparece, não o mais claro.
+     Os micro-rótulos em caixa alta da referência são 11px, e com o bronze claro
+     (--accent, 3,07:1) eles falhariam em todo critério. Micro-rótulo ilegível é
+     ornamento. */
   --accent-text: 36 37% 36%; /* #7E633A */
 
   --destructive: 0 75% 42%; /* #ba1a1a */
@@ -132,38 +132,38 @@
    que está atrás do wrapper. :has() é seguro aqui porque este arquivo só
    carrega nesta rota. */
 /* ---------------------------------------------------------------------------
-   1b. LOV CLUB — a irmã mais nova
+   1b. LOV CLUB, a irmã mais nova
    A marca é feminina, jovem e moderna, e a direção do dono em 26/10/2026 foi
-   "use a estrutura da OKEY, mas não muito". Então a ESTRUTURA é a mesma (mesmas
-   seções, mesmo requerimento, mesmas classes) e o que muda é tudo que dá voz:
+   "use a estrutura da OKEY, mas não muito". Então a estrutura é a mesma, mesmas
+   seções, mesmo requerimento e mesmas classes, e o que muda é tudo que dá voz:
    cor, tipo e raio.
 
    Vive aqui, e não num arquivo próprio, pelo motivo que abre este CSS: o que
-   preserva a isolação é usar os MESMOS NOMES de token com valores diferentes.
-   Um segundo mundo em arquivo separado divergiria da OKEY na primeira correção
-   de estrutura.
+   preserva a isolação é usar os mesmos nomes de token com valores diferentes. Um
+   segundo mundo em arquivo separado divergiria da OKEY na primeira correção de
+   estrutura.
 
-   O seletor fica num wrapper DENTRO do `[data-world="atacado"]`, posto pela
-   página (o layout está acima de `[marca]` e não conhece a marca). Declaração
-   de filho vence a do ancestral para ele e seus descendentes, então nem
+   O seletor fica num wrapper dentro do [data-world="atacado"], posto pela página,
+   porque o layout está acima de [marca] e não conhece a marca. Declaração de
+   filho vence a do ancestral pra ele e pros descendentes dele, então nem
    especificidade nem ordem entram na conta.
 
-   O ROSA É CAMPO, NUNCA TEXTO. #f8b4c4 dá 1,5:1 sobre branco: como cor de
-   letra ele reprova em todo critério. Entra como superfície inundada com tinta
-   escura por cima (`--accent-foreground`), e o texto que precisa ser rosa usa
-   `--accent-text`, escurecido até passar AA. É a mesma regra do bronze da
-   OKEY, que já nasceu com essa separação. */
+   O rosa é campo, nunca texto. #f8b4c4 dá 1,5:1 sobre branco: como cor de letra
+   ele reprova em todo critério. Entra como superfície inundada com tinta escura
+   por cima, o --accent-foreground, e o texto que precisa ser rosa usa
+   --accent-text, escurecido até passar AA. É a mesma regra do bronze da OKEY, que
+   já nasceu com essa separação. */
 [data-brand="lov-club"] {
-  /* A RAMPA DA MARCA, dada pelo dono em 27/10/2026. Cinco tons de um mesmo
+  /* A rampa da marca, dada pelo dono em 27/10/2026. Cinco tons de um mesmo
      rosa (H≈348, S 100%), do mais forte ao mais claro:
        #ffb7c5  86%   campo
        #ffc8d4  89%   campo secundário
        #ffd8e0  92%   filete
        #ffe8ec  95%   superfície alternada
        #fff5f7  98%   fundo
-     São TODOS tintas claras — não há um escuro na rampa. Então ela cobre
-     superfície, e a tinta do texto continua vindo de fora dela: rosa claro
-     como letra reprova em qualquer critério. */
+     São todos tintas claras, e não tem um escuro na rampa. Então ela cobre
+     superfície, e a tinta do texto continua vindo de fora dela: rosa claro como
+     letra reprova em qualquer critério. */
   --background: 348 100% 98%; /* #fff5f7 */
   --foreground: 340 11% 12%; /* #231c1f tinta com fundo de ameixa */
   --card: 0 0% 100%;
@@ -171,11 +171,10 @@
   --popover: 0 0% 100%;
   --popover-foreground: 340 11% 12%;
 
-  /* Aqui a ação primária É a cor da marca, ao contrário da OKEY, onde ela é
-     tinta. É a divergência deliberada entre as irmãs: a mais nova assina o
-     botão com a própria cor. O rosa PROFUNDO não sai da rampa (ela não tem
-     escuro): é o mesmo matiz dela levado a uma luminosidade em que o branco
-     por cima passa. */
+  /* Aqui a ação primária é a cor da marca, ao contrário da OKEY, onde ela é
+     tinta. É a divergência deliberada entre as irmãs: a mais nova assina o botão
+     com a própria cor. O rosa profundo não sai da rampa, que não tem escuro: é o
+     mesmo matiz dela levado a uma luminosidade em que o branco por cima passa. */
   --primary: 348 54% 32%; /* #7E253F */
   --primary-foreground: 348 100% 98%;
 
@@ -188,8 +187,8 @@
   --accent: 348 100% 86%; /* #ffb7c5 */
   --accent-foreground: 340 25% 12%; /* tinta sobre o rosa */
 
-  /* Rosa de TEXTO: medido sobre a superfície ALTERNADA, que é a mais escura
-     em que ele aparece — mesmo teto que o bronze da OKEY respeita. */
+  /* Rosa de texto, medido sobre a superfície alternada, que é a mais escura em
+     que ele aparece. Mesmo teto que o bronze da OKEY respeita. */
   --accent-text: 348 54% 36%; /* #8E2A48 */
 
   --destructive: 0 75% 42%;
@@ -204,9 +203,9 @@
   --radius: 0.875rem;
 
   /* O display deixa de ser a didone e passa a ser a mesma geométrica do corpo,
-     em peso alto: é a troca de voz mais barata que existe aqui (zero asset
-     novo — só estas duas famílias estão auto-hospedadas) e a que mais afasta
-     do editorial da irmã mais velha. */
+     em peso alto: é a troca de voz mais barata que existe aqui, zero asset novo,
+     porque só estas duas famílias estão auto-hospedadas, e a que mais afasta do
+     editorial da irmã mais velha. */
   --font-display: "Manrope LP", ui-sans-serif, system-ui, sans-serif;
 
   background-color: hsl(var(--background));
@@ -216,17 +215,17 @@
 body:has([data-world="atacado"]) {
   background-color: hsl(36 38% 97%);
 }
-/* O overscroll do iOS revela o <body>, não o wrapper: sem esta, puxar a
-   página na Lov Club mostra o osso da OKEY por baixo do blush. */
+/* O overscroll do iOS revela o <body>, não o wrapper. Sem esta, puxar a página
+   na Lov Club mostra o osso da OKEY por baixo do blush. */
 body:has([data-brand="lov-club"]) {
   background-color: hsl(348 100% 98%); /* #fff5f7, o fundo da rampa */
 }
 
 /* ---------------------------------------------------------------------------
    2. SUPERFÍCIES DO NAVEGADOR
-   O que não desenhamos também carrega a direção. Seleção, cursor de texto,
-   barra de rolagem e anel de foco vêm com padrão de navegador, que não
-   pertence a sistema de design nenhum.
+   O que eu não desenho também carrega a direção. Seleção, cursor de texto,
+   barra de rolagem e anel de foco vêm com padrão de navegador, que não pertence
+   a sistema de design nenhum.
    ------------------------------------------------------------------------ */
 
 [data-world="atacado"] ::selection {
@@ -272,9 +271,9 @@ body:has([data-brand="lov-club"]) {
 
 /* ---------------------------------------------------------------------------
    3. ESCALA TIPOGRÁFICA
-   Cada classe é dona do pacote inteiro (família, tamanho, peso, entrelinha,
-   tracking, caixa). Quem usa estas classes NÃO põe text-* do Tailwind no mesmo
-   elemento: foi exatamente essa disputa de especificidade que fez utilitário
+   Cada classe é dona do pacote inteiro: família, tamanho, peso, entrelinha,
+   tracking e caixa. Quem usa estas classes não põe text-* do Tailwind no mesmo
+   elemento. Foi exatamente essa disputa de especificidade que fez utilitário
    perder em silêncio na rodada anterior.
    ------------------------------------------------------------------------ */
 
@@ -342,7 +341,7 @@ body:has([data-brand="lov-club"]) {
 }
 
 /* Micro-rótulo: a voz da referência. Caixa alta, 11px, tracking largo.
-   SEMPRE no bronze escurecido — ver o comentário do --accent-text. */
+   Sempre no bronze escurecido. Ver o comentário do --accent-text. */
 [data-world="atacado"] .rotulo-micro {
   font-size: 0.6875rem;
   line-height: 1.45;
@@ -372,8 +371,8 @@ body:has([data-brand="lov-club"]) {
 
 /* ---------------------------------------------------------------------------
    4. AÇÕES
-   Duas únicas formas: tinta cheia (primária) e contorno (secundária). Sem
-   sombra, sem gradiente, sem raio grande — a referência é impressa.
+   Duas formas e nada mais: tinta cheia na primária e contorno na secundária.
+   Sem sombra, sem gradiente, sem raio grande, porque a referência é impressa.
    ------------------------------------------------------------------------ */
 
 [data-world="atacado"] .acao,
@@ -440,11 +439,11 @@ body:has([data-brand="lov-club"]) {
   border-bottom-color: hsl(var(--accent-text));
 }
 
-/* Elo DENTRO de um parágrafo (e-mail do aviso de privacidade, WhatsApp do
-   rodapé). Não é `.acao-linha`: aquela é chamada para ação em caixa alta com
-   régua embaixo, e no meio de uma frase ela grita. Aqui herda tamanho e cor do
-   parágrafo e marca a si mesma só pelo sublinhado — o que mantém o contraste do
-   texto em que vive (muted-foreground, 7,4:1) em vez de inventar o seu. */
+/* Elo dentro de um parágrafo: e-mail do aviso de privacidade, WhatsApp do
+   rodapé. Não é .acao-linha, que é chamada pra ação em caixa alta com régua
+   embaixo e no meio de uma frase grita. Aqui herda tamanho e cor do parágrafo e
+   marca a si mesma só pelo sublinhado, o que mantém o contraste do texto em que
+   vive, muted-foreground a 7,4:1, em vez de inventar o dele. */
 [data-world="atacado"] .elo-sublinhado {
   color: inherit;
   text-decoration: underline;
@@ -470,7 +469,7 @@ body:has([data-brand="lov-club"]) {
   width: 100%;
   max-width: 1440px;
   margin-inline: auto;
-  /* 16px de respiro no celular é o piso; o clamp sobe até 4rem no desktop. */
+  /* 16px de respiro no celular é o piso, e o clamp sobe até 4rem no desktop. */
   padding-inline: clamp(1rem, 4vw, 4rem);
 }
 
@@ -478,9 +477,9 @@ body:has([data-brand="lov-club"]) {
   position: sticky;
   top: 0;
   z-index: 50;
-  /* Token, e nao o literal que estava aqui: o valor e o MESMO da OKEY
-     (--background e 36 38% 97%), entao ela nao muda, e a Lov Club para de
-     carregar o creme da irma mais velha na barra fixa do topo. */
+  /* Token, e nao o literal que estava aqui: o valor e o mesmo da OKEY, porque
+     --background e 36 38% 97%, entao ela nao muda, e a Lov Club para de carregar
+     o creme da irma mais velha na barra fixa do topo. */
   background-color: hsl(var(--background) / 0.95);
   backdrop-filter: saturate(180%) blur(8px);
   border-bottom: 1px solid hsl(var(--border));
@@ -499,17 +498,17 @@ body:has([data-brand="lov-club"]) {
   color: hsl(var(--primary));
 }
 
-/* Lugar de imagem. A referência é guiada por fotografia editorial e o dono
-   ainda não mandou as dele, então o vazio precisa ser dignamente vazio: campo
-   taupe com a inicial da marca em Playfair e uma régua. Não é "quebrado", é
-   um espaço reservado que parece intencional — e quando a foto entrar, o
-   mesmo contêiner a recebe sem mudar o layout. */
+/* Lugar de imagem. A referência é guiada por fotografia editorial e o dono ainda
+   não mandou as dele, então o vazio precisa ser dignamente vazio: campo taupe com
+   a inicial da marca em Playfair e uma régua. Não é "quebrado", é espaço reservado
+   que parece intencional, e quando a foto entrar o mesmo contêiner recebe ela sem
+   mudar o layout. */
 [data-world="atacado"] .lugar-imagem {
   position: relative;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  /* Token, e nao o literal que estava aqui: o valor e o MESMO da OKEY
-     (--secondary e 37 32% 92%), entao ela nao muda, e a irma mais nova para de
+  /* Token, e nao o literal que estava aqui: o valor e o mesmo da OKEY, porque
+     --secondary e 37 32% 92%, entao ela nao muda, e a irma mais nova para de
      herdar o bege no espaco reservado. */
   background-color: hsl(var(--secondary));
   display: grid;
@@ -541,17 +540,17 @@ body:has([data-brand="lov-club"]) {
 }
 
 
-/* A "ficha sobreposta" da referência (a tarja "Atelier Fortaleza") foi RETIRADA
-   daqui: nenhum TSX emitia `.ficha-imagem`, então eram sete declarações
-   descrevendo um elemento que a página não tem. Ela só existe quando o dono
-   mandar os fatos dele — endereço, ano, prazo — e hoje a instrução é ignorar os
-   fatos da referência. Regra sem emissor é como CSS morto volta a ser editado
-   por engano. */
+/* A "ficha sobreposta" da referência, a tarja "Atelier Fortaleza", foi retirada
+   daqui: TSX nenhum emitia .ficha-imagem, então eram sete declarações descrevendo
+   um elemento que a página não tem. Ela só existe quando o dono mandar os fatos
+   dele, endereço, ano e prazo, e hoje a instrução é ignorar os fatos da
+   referência. Regra sem emissor é como CSS morto volta a ser editado por
+   engano. */
 
 /* ---------------------------------------------------------------------------
    6. FAIXA DE MÉTRICAS
    Quatro células divididas por régua de 1px. Cada afirmação é rastreável à
-   planilha — nenhum número foi inventado para preencher a faixa.
+   planilha, e número nenhum foi inventado pra preencher a faixa.
    ------------------------------------------------------------------------ */
 
 [data-world="atacado"] .grade-metricas {
@@ -592,10 +591,10 @@ body:has([data-brand="lov-club"]) {
 }
 
 /* ---------------------------------------------------------------------------
-   7. VANTAGENS — grade de réguas, não cartões
-   Seis unidades idênticas lidas varrendo a coluna. A régua de 1px faz a
-   divisão; não há sombra, nem raio, nem fundo por unidade, porque a unidade
-   não é um objeto flutuante: é uma célula de uma tabela de atributos.
+   7. VANTAGENS: grade de réguas, não cartões
+   Seis unidades idênticas lidas varrendo a coluna. A régua de 1px faz a divisão,
+   e não tem sombra, nem raio, nem fundo por unidade, porque a unidade não é um
+   objeto flutuante: é uma célula de uma tabela de atributos.
    ------------------------------------------------------------------------ */
 
 [data-world="atacado"] .grade-vantagens {
@@ -632,7 +631,7 @@ body:has([data-brand="lov-club"]) {
 }
 
 /* ---------------------------------------------------------------------------
-   8. FAQ — <details> nativo
+   8. FAQ, no <details> nativo
    Acordeão acessível sem uma linha de JavaScript: teclado, leitor de tela e
    busca do navegador funcionam de graça, e a página pública fica leve.
    ------------------------------------------------------------------------ */
@@ -666,9 +665,9 @@ body:has([data-brand="lov-club"]) {
   color: hsl(var(--accent-text));
 }
 
-/* O sinal é desenhado em CSS (uma cruz que vira traço), não um glifo de fonte
-   de ícone: um arquivo de fonte inteiro para seis símbolos é peso que a
-   lojista paga em dados móveis. */
+/* O sinal é desenhado em CSS, uma cruz que vira traço, e não um glifo de fonte de
+   ícone: um arquivo de fonte inteiro pra seis símbolos é peso que a lojista paga
+   em dados móveis. */
 [data-world="atacado"] .pergunta .sinal {
   position: relative;
   flex: 0 0 auto;
@@ -732,10 +731,10 @@ body:has([data-brand="lov-club"]) {
 }
 
 /* Fieldset tem min-inline-size: min-content de fábrica, que estoura a grade em
-   telas estreitas. E o estouro aqui é INVISÍVEL: o globals.css põe
-   overflow-x: hidden no html e no body, então não aparece barra de rolagem —
-   o campo simplesmente é cortado. A conferência certa é comparar scrollWidth
-   com clientWidth do próprio fieldset, nunca procurar barra. */
+   telas estreitas. E o estouro aqui é invisível: o globals.css põe
+   overflow-x: hidden no html e no body, então não aparece barra de rolagem, o
+   campo simplesmente é cortado. A conferência certa é comparar scrollWidth com
+   clientWidth do próprio fieldset, nunca procurar barra. */
 [data-world="atacado"] .etapa,
 [data-world="atacado"] .grupo-opcoes {
   min-width: 0;
@@ -744,9 +743,9 @@ body:has([data-brand="lov-club"]) {
   margin: 0;
 }
 
-/* O <legend> nativo vem com padding lateral e comportamento de caixa próprio
-   (ele interrompe a borda do fieldset). Com a borda removida acima, o que resta
-   é o padding — que desalinharia a pergunta em relação aos campos. */
+/* O <legend> nativo vem com padding lateral e comportamento de caixa próprio,
+   porque interrompe a borda do fieldset. Com a borda removida acima, o que resta
+   é o padding, que desalinharia a pergunta em relação aos campos. */
 [data-world="atacado"] .grupo-opcoes > legend {
   display: block;
   padding: 0;
@@ -767,8 +766,8 @@ body:has([data-brand="lov-club"]) {
 }
 
 [data-world="atacado"] select.campo-regua {
-  /* Fundo explícito: um <select> transparente é a origem clássica de lista de
-     opções ilegível no Firefox e em alguns WebView de Android. */
+  /* Fundo explícito: <select> transparente é a origem clássica de lista de opções
+     ilegível no Firefox e em alguns WebView de Android. */
   background-color: hsl(var(--card));
   padding-inline-end: 0.5rem;
 }
@@ -789,8 +788,8 @@ body:has([data-brand="lov-club"]) {
   border-color: hsl(var(--destructive));
 }
 
-/* Opção como placa clicável: alvo de toque generoso no celular, e a borda
-   inteira responde — não só o círculo do radio. */
+/* Opção como placa clicável: alvo de toque generoso no celular, e a borda inteira
+   responde, não só o círculo do radio. */
 [data-world="atacado"] .opcao {
   display: flex;
   align-items: center;
@@ -860,9 +859,9 @@ body:has([data-brand="lov-club"]) {
   line-height: 1.5;
 }
 
-/* Honeypot: fora da tela e fora da árvore de acessibilidade. Não usa
-   display:none porque alguns preenchedores automáticos ignoram campo oculto
-   assim, e o campo existe justamente para ser preenchido por robô. */
+/* Honeypot: fora da tela e fora da árvore de acessibilidade. Não usa display:none
+   porque alguns preenchedores automáticos ignoram campo oculto assim, e o campo
+   existe justamente pra ser preenchido por robô. */
 [data-world="atacado"] .isca {
   position: absolute;
   left: -9999px;
@@ -882,10 +881,10 @@ body:has([data-brand="lov-club"]) {
 
 /* ---------------------------------------------------------------------------
    11. MOVIMENTO
-   Um momento autoral, não efeito espalhado: o primeiro quadro assenta uma vez
-   (régua que corre, nome que sobe), e nada mais na página anima à entrada.
-   Curva exponencial a partir de um estado JÁ VISÍVEL — se o JavaScript ou a
-   animação falharem, o conteúdo está lá.
+   Um momento autoral, não efeito espalhado: o primeiro quadro assenta uma vez,
+   com a régua que corre e o nome que sobe, e nada mais na página anima à entrada.
+   Curva exponencial a partir de um estado já visível, então se o JavaScript ou a
+   animação falharem o conteúdo está lá.
    ------------------------------------------------------------------------ */
 
 @keyframes regua-corre {
@@ -938,23 +937,23 @@ body:has([data-brand="lov-club"]) {
 }
 
 /* ---------------------------------------------------------------------------
-   9. LOV CLUB — o que não cabe em token
-   Os valores da marca estão no bloco 1b. O que sobra aqui são as poucas regras
-   em que a OKEY declara um valor LITERAL, e por isso nenhum token alcança.
+   9. LOV CLUB: o que não cabe em token
+   Os valores da marca estão no bloco 1b. O que sobra aqui são as poucas regras em
+   que a OKEY declara um valor literal, e por isso token nenhum alcança.
 
-   TUDO DA MARCA MORA NO FIM DO ARQUIVO, de propósito. Os seletores daqui valem
+   Tudo da marca mora no fim do arquivo, de propósito. Os seletores daqui valem
    (0,2,0), igual aos do mundo, e com empate de especificidade quem decide é a
-   ORDEM. Espalhar estas regras ao lado das equivalentes da OKEY significa
-   conferir a posição de cada uma — e foi exatamente o que falhou na primeira
-   tentativa, com o bege vencendo o rosa.
+   ordem. Espalhar estas regras ao lado das equivalentes da OKEY significa conferir
+   a posição de cada uma, e foi exatamente o que falhou na primeira tentativa, com
+   o bege vencendo o rosa.
    --------------------------------------------------------------------------- */
 
-/* O ROSA COMO CAMPO, e é aqui que ele aparece de verdade. Enquanto as
-   fotografias da Lov Club não existem, o lugar reservado é a maior área
-   contínua da página — no primeiro viewport, inclusive. Inundá-lo com a cor da
-   marca é o que faz #f8b4c4 ser visto, em vez de sobrar num filete de 1px, e
-   não custa estrutura nenhuma. Quando a foto entrar, ela cobre o campo e a cor
-   recua para os detalhes, como deve ser. */
+/* O rosa como campo, e é aqui que ele aparece de verdade. Enquanto as fotografias
+   da Lov Club não existem, o lugar reservado é a maior área contínua da página, no
+   primeiro viewport inclusive. Inundar ele com a cor da marca é o que faz #f8b4c4
+   ser visto, em vez de sobrar num filete de 1px, e não custa estrutura nenhuma.
+   Quando a foto entrar, ela cobre o campo e a cor recua pros detalhes, como deve
+   ser. */
 [data-brand="lov-club"] .lugar-imagem {
   background-color: hsl(var(--accent));
   border-color: hsl(var(--accent));
@@ -967,31 +966,31 @@ body:has([data-brand="lov-club"]) {
   color: hsl(348 40% 38% / 0.5);
 }
 
-/* O canto arredondado é o que mais depressa separa "alfaiataria" de "jovem"
-   sem trocar uma linha de estrutura. Vale nos BOTÕES e no campo de imagem, e
-   NÃO nos campos do formulário: ali a OKEY não desenha caixa nenhuma — são
-   réguas (só `border-bottom`), e arredondar uma régua não quer dizer nada. */
+/* O canto arredondado é o que mais depressa separa "alfaiataria" de "jovem" sem
+   trocar uma linha de estrutura. Vale nos botões e no campo de imagem, e não nos
+   campos do formulário: ali a OKEY não desenha caixa nenhuma, são réguas, só
+   border-bottom, e arredondar uma régua não quer dizer nada. */
 [data-brand="lov-club"] .acao,
 [data-brand="lov-club"] .acao-vazia,
 [data-brand="lov-club"] input[type="file"]::file-selector-button {
   border-radius: var(--radius);
 }
 
-/* AS CORES QUE NAO ERAM TOKEN. Estas sete regras do mundo declaram um valor
-   LITERAL da familia osso/taupe/bronze da OKEY, entao nenhum token as alcanca
-   e a Lov Club herdava a cor da irma mais velha em sete lugares. Quatro outras
-   viraram token la em cima, porque o valor delas era exatamente o de um token
-   da OKEY — essas nao exigiram nada aqui.
+/* As cores que nao eram token. Estas sete regras do mundo declaram um valor
+   literal da familia osso/taupe/bronze da OKEY, entao token nenhum alcanca elas e
+   a Lov Club herdava a cor da irma mais velha em sete lugares. Quatro outras
+   viraram token la em cima, porque o valor delas era exatamente o de um token da
+   OKEY, e essas nao exigiram nada aqui.
 
-   Todos os valores abaixo saem da rampa da marca (H 348), menos o hover da
-   acao primaria, que e a propria primaria levada mais fundo. */
+   Todos os valores abaixo saem da rampa da marca (H 348), menos o hover da acao
+   primaria, que e a propria primaria levada mais fundo. */
 
 /* O texto selecionado: o filete da rampa. */
 [data-brand="lov-club"] ::selection {
   background-color: hsl(348 100% 92%); /* #ffd8e0 */
 }
 
-/* Placeholder: medido sobre a PLACA BRANCA, que e onde o formulario vive. */
+/* Placeholder, medido sobre a placa branca, que e onde o formulario vive. */
 [data-brand="lov-club"] ::placeholder {
   color: hsl(345 10% 46%);
 }
@@ -1002,8 +1001,8 @@ body:has([data-brand="lov-club"]) {
   background: hsl(348 100% 86%); /* #ffb7c5 */
 }
 
-/* A acao primaria escurece no hover, como na OKEY — mas a partir do rosa
-   profundo da marca, nao do quase-preto dela. */
+/* A acao primaria escurece no hover, como na OKEY, mas a partir do rosa profundo
+   da marca, nao do quase-preto dela. */
 [data-brand="lov-club"] .acao:hover {
   background-color: hsl(348 54% 24%);
 }
@@ -1024,14 +1023,14 @@ body:has([data-brand="lov-club"]) {
 /* ---------------------------------------------------------------------------
    CALENDÁRIO DE AGENDAMENTO DA APRESENTAÇÃO
 
-   As três cores de disponibilidade são FIXAS, não da marca: verde/amarelo/
-   vermelho aqui significam "tem horário", e não expressão visual. Pintá-las
-   com --accent faria o mesmo rosa dizer "livre" na LOV e "cheio" na OKEY.
+   As três cores de disponibilidade são fixas, não da marca: verde, amarelo e
+   vermelho aqui significam "tem horário", e não expressão visual. Pintar elas com
+   --accent faria o mesmo rosa dizer "livre" na LOV e "cheio" na OKEY.
 
-   Os tons são claros de propósito: o número do dia continua em --foreground
-   (tinta quase preta nas duas marcas), que é o que garante o contraste do
-   texto. A cor é o SEGUNDO sinal — o primeiro é o `aria-label`, que diz a
-   contagem por escrito, e a legenda, que diz o significado.
+   Os tons são claros de propósito: o número do dia continua em --foreground, tinta
+   quase preta nas duas marcas, que é o que garante o contraste do texto. A cor é o
+   segundo sinal. O primeiro é o aria-label, que diz a contagem por escrito, e a
+   legenda, que diz o significado.
    ------------------------------------------------------------------------ */
 [data-world="atacado"] .calendario-agenda {
   border: 1px solid hsl(var(--border));
@@ -1089,8 +1088,8 @@ body:has([data-brand="lov-club"]) {
   place-items: center;
   aspect-ratio: 1;
   min-height: 2.25rem;
-  /* Teto de 2,5rem com `margin-inline: auto`: a coluna da grade cresce com a
-     largura da tela, e sem teto o circulo do dia ia a 90px no desktop — um mes
+  /* Teto de 2,5rem com margin-inline: auto: a coluna da grade cresce com a
+     largura da tela, e sem teto o circulo do dia ia a 90px no desktop, um mes
      inteiro ocupando duas dobras. O minimo de 2,25rem e o alvo de toque. */
   max-width: 2.5rem;
   width: 100%;

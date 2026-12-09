@@ -19,26 +19,26 @@ import type { DuplicateMatch } from "@/lib/wholesale-queries";
 import { LEAD_STATUS_ORDER, LEAD_STATUS_META, LeadStatusChip } from "./lead-status-chip";
 
 /**
- * MODAL COM AS RESPOSTAS — a aba 6 da planilha, inteira.
+ * O modal com as respostas: a aba 6 da planilha, inteira.
  *
- * É aqui que uma candidatura a revenda é julgada: as 18 respostas que a
- * lojista deu, de uma vez, mais os quatro campos internos (Atendente, Status,
- * Motivo de reprovação e Auxiliar Responsável). As 18 respostas são SÓ
- * LEITURA: o formulário é da lojista, e deixar a analista editar o que a
- * lojista escreveu apagaria a única versão original que existe do cadastro.
+ * É aqui que uma candidatura a revenda é julgada. As 18 respostas que a lojista
+ * deu, de uma vez, mais os quatro campos internos: Atendente, Status, Motivo de
+ * reprovação e Auxiliar Responsável. As 18 respostas são só leitura, porque o
+ * formulário é da lojista, e deixar a analista editar o que a lojista escreveu
+ * apaga a única versão original que existe do cadastro.
  *
- * POR QUE `createPortal` E NÃO RADIX DIALOG: é o padrão dos modais desta casa
- * (`delay-reason-modal`, `edit-proofs-modal`, `novo-cliente-modal`,
- * `order-detail-modal`, `return-modal`) — portal no `document.body`, ESC
- * fechando por listener próprio, `useTransition` para o pendente. Um sexto
- * modal construído de outra forma, numa tela usada pela MESMA equipe, é como
- * um projeto acaba com duas qualidades de modal na mesma base. O portal, além
- * do padrão, resolve um defeito concreto que o `order-detail-modal` já
- * documenta: um ancestral com `transform` prende o `position: fixed`.
+ * Por que createPortal e não Radix Dialog: é o padrão dos modais desta casa
+ * (delay-reason-modal, edit-proofs-modal, novo-cliente-modal,
+ * order-detail-modal, return-modal). Portal no document.body, ESC fechando por
+ * listener próprio, useTransition pro pendente. Um sexto modal construído de
+ * outra forma, numa tela usada pela mesma equipe, é como um projeto acaba com
+ * duas qualidades de modal na mesma base. O portal, além do padrão, resolve um
+ * defeito concreto que o order-detail-modal já documenta: ancestral com
+ * transform prende o position: fixed.
  *
- * O MODAL É MONTADO SÓ QUANDO ABRE (ver `lead-row-actions.tsx`), então o
- * estado inicial dos campos vem dos dados do lead na montagem e não precisa de
- * sincronização por `useEffect` — abrir de novo monta de novo.
+ * O modal é montado só quando abre (ver lead-row-actions.tsx), então o estado
+ * inicial dos campos vem dos dados do lead na montagem e não precisa de
+ * sincronização por useEffect. Abrir de novo monta de novo.
  */
 
 /** As 18 respostas do formulário mais os campos de decisão já legíveis. */
@@ -61,7 +61,7 @@ export interface LeadAnswers {
   instagram: string;
   instagramImagePath: string;
   storeImagePath: string;
-  /** Nulo em candidatura importada de planilha — ver `wholesale-import.ts`. */
+  /** Nulo em candidatura importada de planilha. Ver wholesale-import.ts. */
   storeImageKind: string | null;
   marketTime: string;
   teamSize: string;
@@ -76,7 +76,7 @@ export interface LeadAnswers {
   wantsPresentation: boolean | null;
   /** Já formatado no fuso do negócio pela página. */
   presentationLabel: string | null;
-  /** Três estados: nulo é "ninguém perguntou ainda" — ver o schema. */
+  /** Três estados. Nulo é "ninguém perguntou ainda", ver o schema. */
   presentationConfirmed: boolean | null;
 
   // --- Seção 4: Validação Cadastro ---
@@ -86,31 +86,31 @@ export interface LeadAnswers {
   assistantName: string | null;
   rejectionCode: string | null;
   cautionReason: string | null;
-  /** "Atendente" (decisão 18): quem aprovou/reprovou. */
+  /** "Atendente" (decisão 18): quem aprovou ou reprovou. */
   decidedByName: string | null;
   /**
-   * Datas chegam FORMATADAS do servidor, não como `Date`. Formatar no cliente
-   * com `toLocaleString` usaria o fuso e o locale do navegador, que podem
-   * divergir do servidor — e a divergência aparece como erro de hidratação,
-   * não como "a data está errada".
+   * Datas chegam formatadas do servidor, não como Date. Formatar no cliente com
+   * toLocaleString usaria o fuso e o locale do navegador, que podem divergir do
+   * servidor, e a divergência aparece como erro de hidratação, não como "a data
+   * está errada".
    */
   decidedAtLabel: string | null;
   createdAtLabel: string;
-  /** A dona de agora. Nulo = chegou pelo link geral e nenhuma vendedora ativa. */
+  /** A dona de agora. Nulo quer dizer link geral sem vendedora ativa. */
   sellerId: string | null;
   sellerName: string | null;
   /**
-   * A TRILHA DE AUDITORIA, mais antiga primeiro, com texto já pronto do
-   * servidor — data formatada no fuso do negócio e a frase montada por
-   * `fraseDoEvento`. Vazia quando a candidatura nunca mudou de estado.
+   * A trilha de auditoria, mais antiga primeiro, com texto já pronto do
+   * servidor: data formatada no fuso do negócio e a frase montada pelo
+   * fraseDoEvento. Vazia quando a candidatura nunca mudou de estado.
    */
   diario: { quando: string; quem: string; oque: string }[];
 }
 
 /**
- * Um alerta de cadastro repetido, pronto para a tela. É o `DuplicateAlert` de
- * `wholesale-queries.ts` com a data já formatada no servidor, pelo mesmo
- * motivo acima.
+ * Um alerta de cadastro repetido, pronto pra tela. É o DuplicateAlert do
+ * wholesale-queries.ts com a data já formatada no servidor, pelo mesmo motivo
+ * acima.
  */
 export interface DuplicateAlertView {
   id: string;
@@ -122,7 +122,7 @@ export interface DuplicateAlertView {
   decidedAtLabel: string | null;
 }
 
-/** Limites do servidor (`wholesale-leads.ts`), espelhados nos campos. */
+/** Limites do servidor, de wholesale-leads.ts, espelhados nos campos. */
 const MAX_CAUTION = 500;
 const MAX_ASSISTANT = 120;
 
@@ -132,11 +132,11 @@ const BRAND_LABEL: Record<string, string> = {
 };
 
 /**
- * Rótulos das quatro perguntas de alternativa, na redação da planilha
- * (Anexo A.1 da spec). Ficam aqui, e não num módulo compartilhado, porque esta
- * é a única tela que LÊ as respostas; o formulário público (Tarefa 15) ESCREVE
- * e tem a redação das perguntas no próprio corpo. Quando existir um módulo de
- * conteúdo da LP, é dele que estes rótulos devem passar a vir.
+ * Rótulos das quatro perguntas de alternativa, na redação da planilha, Anexo
+ * A.1 da spec. Ficam aqui e não num módulo compartilhado porque esta é a única
+ * tela que lê as respostas. O formulário público escreve, e tem a redação das
+ * perguntas no próprio corpo. Quando existir um módulo de conteúdo da LP, é
+ * dele que estes rótulos devem passar a vir.
  */
 const SERVICE_MODEL_LABEL: Record<string, string> = {
   LOJA_FISICA: "Loja física",
@@ -159,18 +159,18 @@ const INVESTMENT_LABEL: Record<string, string> = {
   ACIMA_10K: "Acima de R$ 10 mil",
 };
 
-/** O que casou no aviso de repetição, em palavra, não em sigla de enum. */
+/** O que casou no aviso de repetição, em palavra e não em sigla de enum. */
 const MATCH_LABEL: Record<DuplicateMatch, string> = {
   cnpj: "CNPJ",
   telefone: "telefone",
   ambos: "CNPJ e telefone",
 };
 
-/** Enum desconhecido mostra o valor cru em vez de vazio: some menos informação. */
+/** Enum desconhecido mostra o valor cru em vez de vazio: perde menos. */
 /**
- * Rótulo de valor fechado. `null` é resposta AUSENTE (candidatura importada de
- * planilha, que não registrava estas perguntas) e vira travessão, igual ao que
- * `ou()` faz com texto vazio — não "null" nem espaço em branco na ficha.
+ * Rótulo de valor fechado. null é resposta ausente, que é o caso da candidatura
+ * importada de planilha, onde estas perguntas nem existiam. Vira travessão,
+ * igual ao que o ou() faz com texto vazio. Nunca "null" nem branco na ficha.
  */
 const rotulo = (mapa: Record<string, string>, valor: string | null) =>
   valor ? (mapa[valor] ?? valor) : "—";
@@ -179,11 +179,11 @@ const rotulo = (mapa: Record<string, string>, valor: string | null) =>
 const ou = (v: string | null | undefined) => (v && v.trim() ? v.trim() : "—");
 
 /**
- * As imagens são gravadas com caminho público (`/uploads/atacado/...`), mas
- * quem SERVE o arquivo com checagem de sessão é `/api/uploads/[...path]`
- * (decisão 26: formulário público escreve, só gente de dentro lê). A rota
- * legada `/uploads` só redireciona — passar por ela custa um 307 a cada
- * miniatura, então apontamos direto para a autenticada.
+ * As imagens são gravadas com caminho público, em /uploads/atacado/..., mas quem
+ * serve o arquivo com checagem de sessão é /api/uploads/[...path] (decisão 26:
+ * formulário público escreve, só gente de dentro lê). A rota legada /uploads só
+ * redireciona, e passar por ela custa um 307 a cada miniatura. Então eu aponto
+ * direto pra autenticada.
  */
 function uploadUrl(caminho: string): string {
   if (!caminho) return "";
@@ -193,13 +193,13 @@ function uploadUrl(caminho: string): string {
 }
 
 /**
- * Miniatura que SOBREVIVE à imagem que falta.
+ * Miniatura que sobrevive à imagem que falta.
  *
- * Arquivo de upload pode não estar mais no disco — migração de máquina, volume
- * remontado, arquivo apagado à mão. O ícone de imagem quebrada do navegador
- * não diz nada à analista e parece defeito da tela; uma caixa neutra dizendo o
- * que aconteceu deixa claro que o resto da candidatura continua válido. Isto é
- * comportamento de produto, não conveniência de desenvolvimento.
+ * Arquivo de upload pode não estar mais no disco: migração de máquina, volume
+ * remontado, arquivo apagado à mão. O ícone de imagem quebrada do navegador não
+ * diz nada pra analista e parece defeito da tela. Uma caixa neutra dizendo o que
+ * aconteceu deixa claro que o resto da candidatura continua válido. Isso é
+ * comportamento de produto, não conveniência de quem programa.
  */
 function Miniatura({ caminho, alt }: { caminho: string; alt: string }) {
   const [falhou, setFalhou] = useState(false);
@@ -236,19 +236,18 @@ function Miniatura({ caminho, alt }: { caminho: string; alt: string }) {
 }
 
 /**
- * Pergunta em cima, resposta embaixo, DENTRO de uma caixa com contorno.
+ * Pergunta em cima, resposta embaixo, dentro de uma caixa com contorno.
  *
- * O contorno por campo vem do `Info` de `order-ficha.tsx`, que é o padrão do
- * modal de pedidos. Sem ele, dezoito perguntas em cinza e dezoito respostas em
- * preto viram uma parede de texto onde não se vê onde uma acaba e a outra
- * começa — e é justamente nesta tela que alguém decide sobre o negócio de uma
- * pessoa real.
+ * O contorno por campo vem do Info do order-ficha.tsx, que é o padrão do modal
+ * de pedidos. Sem ele, dezoito perguntas em cinza e dezoito respostas em preto
+ * viram uma parede de texto onde não se vê onde uma acaba e a outra começa. E é
+ * justamente nesta tela que alguém decide sobre o negócio de uma pessoa real.
  *
- * O CORPO É MAIOR QUE O DO `Info` (16px na resposta, 14px na pergunta, contra
- * 14/12 lá), a pedido do dono. Aqui se LÊ: o modal de pedidos é conferência de
- * campos que a pessoa já conhece de cor, e este é texto escrito pela lojista,
- * lido uma vez para decidir. A hierarquia não se perde porque continua dupla —
- * a pergunta é apagada e normal, a resposta é cheia e `font-medium`.
+ * O corpo é maior que o do Info (16px na resposta e 14px na pergunta, contra
+ * 14 e 12 lá), a pedido do dono. Aqui a pessoa lê: o modal de pedidos é
+ * conferência de campos que ela já sabe de cor, e este é texto escrito pela
+ * lojista, lido uma vez pra decidir. A hierarquia não se perde porque continua
+ * dupla: a pergunta é apagada e normal, a resposta é cheia e font-medium.
  */
 function Resposta({
   pergunta,
@@ -272,9 +271,9 @@ function Resposta({
 /**
  * Bloco de informação: contorno externo e uma grade dentro.
  *
- * Três colunas a partir de `lg`, duas em tablet, uma no celular. É a largura
- * nova do modal que permite a terceira — e é ela que faz cada bloco caber
- * inteiro sem empurrar o seguinte para fora da tela.
+ * Três colunas a partir do lg, duas em tablet, uma no celular. É a largura nova
+ * do modal que permite a terceira, e é ela que faz cada bloco caber inteiro sem
+ * empurrar o seguinte pra fora da tela.
  */
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -294,18 +293,18 @@ export function DecisionModal({
   onDone,
 }: {
   lead: LeadAnswers;
-  /** Vem calculado no servidor: `findDuplicateAlerts` consulta o banco. */
+  /** Vem calculado no servidor: o findDuplicateAlerts consulta o banco. */
   alerts: DuplicateAlertView[];
   /**
-   * Libera a EXCLUSÃO do cadastro. Esconder o botão é conveniência; a guarda
-   * está em `deleteLead`, que reconfere o papel no servidor.
+   * Libera a exclusão do cadastro. Esconder o botão é conveniência. A guarda
+   * está no deleteLead, que reconfere o papel no servidor.
    */
   ehGestao: boolean;
   /**
-   * Só as ATIVAS. A lista da página inclui inativas de propósito, para o filtro
-   * achar candidatura de quem saiu da equipe; atribuir a uma inativa é recriar
-   * à mão o lead que nunca mais aparece para ninguém. `setLeadSeller` reconfere
-   * no servidor — esta lista é conveniência.
+   * Só as ativas. A lista da página inclui inativas de propósito, pro filtro
+   * achar candidatura de quem saiu da equipe. Atribuir pra uma inativa é recriar
+   * à mão o lead que nunca mais aparece pra ninguém. O setLeadSeller reconfere no
+   * servidor, e esta lista é só conveniência.
    */
   vendedorasAtivas: { id: string; name: string }[];
   onClose: () => void;
@@ -324,7 +323,7 @@ export function DecisionModal({
 
   useEffect(() => setPortalTarget(document.body), []);
 
-  // ESC fecha. O modal é longo e a pessoa pode ter rolado para longe do X.
+  // ESC fecha. O modal é longo e a pessoa pode ter rolado longe do X.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -334,14 +333,14 @@ export function DecisionModal({
   }, [onClose]);
 
   /**
-   * Trocar o status APAGA o campo que deixou de valer, na tela.
+   * Trocar o status apaga, na tela, o campo que deixou de valer.
    *
-   * É o espelho do que `resolveDecision` faz no servidor, que zera
-   * `rejectionCode` em CUIDADO e `cautionReason` em REPROVADO. Sem isto, mudar
-   * REPROVADO para APROVADO deixaria o motivo escolhido escondido no estado do
-   * componente: não apareceria na tela, mas voltar para REPROVADO o traria de
-   * volta como se tivesse sido reafirmado. Decidir sobre o negócio de uma
-   * empresa real não pode depender de um resto de estado invisível.
+   * É o espelho do que o resolveDecision faz no servidor, que zera rejectionCode
+   * em CUIDADO e cautionReason em REPROVADO. Sem isto, mudar REPROVADO pra
+   * APROVADO deixaria o motivo escolhido escondido no estado do componente: não
+   * apareceria na tela, mas voltar pra REPROVADO traria ele de volta como se
+   * tivesse sido reafirmado. Decidir sobre o negócio de uma empresa real não
+   * pode depender de resto de estado invisível.
    */
   function trocarStatus(novo: string) {
     setStatus(novo);
@@ -351,14 +350,13 @@ export function DecisionModal({
   }
 
   /**
-   * TODOS os status vivos, sem exceção.
+   * Todos os status vivos, sem exceção.
    *
-   * Havia um filtro aqui: "Comprou" só aparecia para candidatura já aprovada,
-   * espelhando a regra de origem que `resolveDecision` guardava. A compra saiu
-   * do eixo do status em 30/10/2026 (virou a coluna "Compra" da lista, com sua
-   * própria action), então não há mais opção a esconder — e a invariante de
-   * "só aprovada tem compra" mudou de lugar junto com o dado, para
-   * `resolvePurchase`.
+   * Tinha um filtro aqui: "Comprou" só aparecia pra candidatura já aprovada,
+   * espelhando a regra de origem que o resolveDecision guardava. A compra saiu
+   * do eixo do status em 30/10/2026, virou a coluna "Compra" da lista com action
+   * própria, então não tem mais opção a esconder. E a invariante de "só aprovada
+   * tem compra" mudou de lugar junto com o dado, pro resolvePurchase.
    */
   const statusOferecidos = LEAD_STATUS_ORDER;
 
@@ -371,18 +369,18 @@ export function DecisionModal({
     (status === "REPROVADO" && codigo !== (lead.rejectionCode ?? "")) ||
     (status === "CUIDADO" && justificativa.trim() !== (lead.cautionReason ?? ""));
 
-  // As duas invariantes da decisão, conferidas aqui SÓ para a pessoa não
-  // preencher o modal inteiro e perder a viagem (decisões 8 e 10). A
-  // autoridade continua sendo o servidor: `resolveDecision` recusa os mesmos
-  // dois casos com as mesmas mensagens, e é ele que vale.
+  // As duas invariantes da decisão, conferidas aqui só pra pessoa não preencher
+  // o modal inteiro e perder a viagem (decisões 8 e 10). A autoridade continua
+  // sendo o servidor: o resolveDecision recusa os mesmos dois casos com as
+  // mesmas mensagens, e é ele que vale.
   const faltaMotivo = status === "REPROVADO" && !codigo;
   const faltaJustificativa = status === "CUIDADO" && !justificativa.trim();
   const nadaMudou = !decisaoMudou && !auxiliarMudou;
 
   /**
-   * `onDone` e não `onClose`: a linha que este modal mostra deixou de existir,
-   * e o pai precisa fechar sabendo que a lista mudou. `deleteLead` já chama
-   * `revalidatePath`, então a tabela se redesenha sem a candidatura.
+   * onDone e não onClose: a linha que este modal mostra deixou de existir, e o
+   * pai precisa fechar sabendo que a lista mudou. O deleteLead já chama
+   * revalidatePath, então a tabela se redesenha sem a candidatura.
    */
   function excluir() {
     setErro(null);
@@ -397,13 +395,13 @@ export function DecisionModal({
   }
 
   /**
-   * FORA do "Salvar decisão", de propósito: é outra decisão, com outro diário e
-   * outras duas consequências (o card da apresentação muda de agenda e a
-   * candidatura sai do rodízio). Misturar as duas no mesmo botão faria quem
-   * quer só corrigir um status trocar a dona de uma candidatura sem perceber.
+   * Fora do "Salvar decisão", de propósito. É outra decisão, com outro diário e
+   * outras duas consequências: o card da apresentação muda de agenda e a
+   * candidatura sai do rodízio. Misturar as duas no mesmo botão faria quem só
+   * quer corrigir um status trocar a dona de uma candidatura sem perceber.
    *
-   * `onDone` e não `onClose`: a coluna "Vendedora" da linha mudou, e o pai
-   * precisa fechar sabendo que a lista mudou.
+   * onDone e não onClose: a coluna "Vendedora" da linha mudou, e o pai precisa
+   * fechar sabendo que a lista mudou.
    */
   function trocarDona() {
     setErro(null);
@@ -417,9 +415,9 @@ export function DecisionModal({
   function salvar() {
     setErro(null);
     start(async () => {
-      // A Auxiliar Responsável tem action própria e vai primeiro: ela é
-      // editável em qualquer status e nunca obrigatória (decisão 34), então
-      // não pode ser perdida se a decisão for recusada por falta de motivo.
+      // A Auxiliar Responsável tem action própria e vai primeiro. Ela é
+      // editável em qualquer status e nunca obrigatória (decisão 34), então não
+      // pode ser perdida se a decisão for recusada por falta de motivo.
       if (auxiliarMudou) {
         const r = await setAssistantName({ leadId: lead.id, assistantName: auxiliar });
         if (!r.ok) {
@@ -428,10 +426,10 @@ export function DecisionModal({
         }
       }
 
-      // `decideLead` SEMPRE grava um evento no diário (decisões 12 e 33).
-      // Chamá-la sem mudança nenhuma encheria o diário de linhas
-      // "EM_ANALISE -> EM_ANALISE", justamente na trilha que existe para a
-      // Gestão analisar depois. Então só chamamos quando a decisão mudou.
+      // O decideLead sempre grava um evento no diário (decisões 12 e 33).
+      // Chamar sem mudança nenhuma encheria o diário de linhas
+      // "EM_ANALISE -> EM_ANALISE", justamente na trilha que existe pra Gestão
+      // analisar depois. Então só chamo quando a decisão mudou.
       if (decisaoMudou) {
         const r = await decideLead({
           leadId: lead.id,
@@ -451,9 +449,9 @@ export function DecisionModal({
 
   if (!portalTarget) return null;
 
-  // Sem `storeImageKind` (candidatura importada) a pergunta não é afirmada:
-  // dizer "foto do seu espaço físico" a uma loja só online seria inventar o que
-  // foi pedido — e nada foi, porque não houve formulário.
+  // Sem storeImageKind, no caso da candidatura importada, a pergunta não é
+  // afirmada. Dizer "foto do seu espaço físico" pra uma loja só online seria
+  // inventar o que foi pedido, e nada foi pedido, porque não teve formulário.
   const rotuloFotoLoja =
     lead.storeImageKind === null
       ? "Imagem da loja:"
@@ -463,14 +461,14 @@ export function DecisionModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
-      {/* `max-h-[90vh]` com rolagem própria, como no `order-detail-modal`:
-          são 18 respostas mais os campos de decisão, e um painel mais alto que
-          a tela centralizado pelo flex teria o topo inalcançável. */}
-      {/* `max-w-[88rem]` (e não o `max-w-2xl` do modal de pedidos): são 18
-          respostas com perguntas de frase inteira, em corpo maior, e em duas
-          colunas estreitas cada bloco ficava mais alto que a tela. Em `rem` e
-          não `vw` para não colar nas bordas do monitor; o `p-4` do fundo
-          escuro continua garantindo a margem em tela menor. */}
+      {/* max-h-[90vh] com rolagem própria, como no order-detail-modal. São 18
+          respostas mais os campos de decisão, e um painel mais alto que a tela
+          centralizado pelo flex fica com o topo inalcançável. */}
+      {/* max-w-[88rem], e não o max-w-2xl do modal de pedidos: são 18 respostas
+          com perguntas de frase inteira, em corpo maior, e em duas colunas
+          estreitas cada bloco ficava mais alto que a tela. Em rem e não vw pra
+          não colar nas bordas do monitor. O p-4 do fundo escuro continua
+          garantindo a margem em tela menor. */}
       <div className="max-h-[90vh] w-full max-w-[88rem] overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl animate-scale-in">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -494,11 +492,10 @@ export function DecisionModal({
           </button>
         </div>
 
-        {/* AVISO DE CADASTRO REPETIDO — no topo, antes das respostas
-            (decisão 9). Traz o TEXTO do motivo, não só o código: o aviso só
-            vale se disser por que pede cautela. Atravessa o escopo da
-            vendedora de propósito — alerta que só o dono vê não protege
-            ninguém. */}
+        {/* Aviso de cadastro repetido, no topo e antes das respostas (decisão
+            9). Traz o texto do motivo e não só o código, porque o aviso só vale
+            se disser por que pede cautela. Atravessa o escopo da vendedora de
+            propósito: alerta que só o dono vê não protege ninguém. */}
         {alerts.length > 0 && (
           <div className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 p-4">
             <div className="flex items-start gap-2">
@@ -513,7 +510,7 @@ export function DecisionModal({
                   {alerts.map((a) => {
                     // O texto que faz o aviso valer: a justificativa escrita do
                     // CUIDADO, ou o rótulo do código da reprovação. Nunca só o
-                    // número do código — "34" não diz nada a quem lê a tela.
+                    // número: "34" não diz nada pra quem lê a tela.
                     const cod = a.rejectionCode ? findRejectionCode(a.rejectionCode) : null;
                     const motivo = a.cautionReason?.trim()
                       ? a.cautionReason.trim()
@@ -544,7 +541,7 @@ export function DecisionModal({
           </div>
         )}
 
-        {/* AS 18 RESPOSTAS, nos quatro títulos do formulário. Só leitura. */}
+        {/* As 18 respostas, nos quatro títulos do formulário. Só leitura. */}
         <div className="space-y-3">
           <Secao titulo="Boas-vindas e Identificação">
             <Resposta pergunta="Como podemos te chamar?">{ou(lead.contactName)}</Resposta>
@@ -572,7 +569,7 @@ export function DecisionModal({
               pergunta="Como você atende suas clientes hoje?"
             >
               {rotulo(SERVICE_MODEL_LABEL, lead.serviceModel)}
-              {/* "Outro" só informa com o texto ao lado (decisão 22). */}
+              {/* "Outro" só informa com o texto do lado (decisão 22). */}
               {lead.serviceModelOther?.trim() ? ` — ${lead.serviceModelOther.trim()}` : ""}
             </Resposta>
             <Resposta pergunta="Qual é o Instagram da sua loja? (@)">
@@ -584,7 +581,7 @@ export function DecisionModal({
             <Resposta pergunta="Quantas pessoas fazem parte da sua equipe atualmente?">
               {ou(lead.teamSize)}
             </Resposta>
-            {/* As duas imagens ganham o MESMO contorno das respostas: elas são
+            {/* As duas imagens ganham o mesmo contorno das respostas. Elas são
                 resposta de pergunta do formulário como as outras, e sem a caixa
                 flutuariam soltas no meio da grade. */}
             <div className="rounded-lg border border-border px-2.5 py-1.5">
@@ -597,8 +594,8 @@ export function DecisionModal({
               />
             </div>
             <div className="rounded-lg border border-border px-2.5 py-1.5">
-              {/* O rótulo acompanha o que foi PEDIDO no envio (decisão 21):
-                  loja só online não tem espaço físico para fotografar. */}
+              {/* O rótulo acompanha o que foi pedido no envio (decisão 21):
+                  loja só online não tem espaço físico pra fotografar. */}
               <p className="mb-1 text-sm leading-snug text-muted-foreground">{rotuloFotoLoja}</p>
               <Miniatura
                 caminho={lead.storeImagePath}
@@ -645,8 +642,8 @@ export function DecisionModal({
             </Resposta>
           </Secao>
 
-          {/* CAMPOS INTERNOS. Separados por borda tingida de Vendas: o que
-              está daqui para baixo é o que a equipe escreve, não a lojista. */}
+          {/* Campos internos, separados por borda tingida de Vendas. O que está
+              daqui pra baixo é o que a equipe escreve, não a lojista. */}
           <section className="rounded-xl border border-vendas/40 p-4">
             <h4 className="mb-3 text-sm font-semibold text-vendas-text">Decisão</h4>
 
@@ -678,10 +675,10 @@ export function DecisionModal({
                 </div>
 
                 <div className="space-y-2">
-                  {/* Nunca obrigatória, editável em qualquer status
-                      (decisão 34). Exibida e gravada em MAIÚSCULAS (decisão
-                      19) — a action normaliza de novo no servidor; aqui é só
-                      para a tela mostrar o que vai ser gravado. */}
+                  {/* Nunca obrigatória, editável em qualquer status (decisão
+                      34). Exibida e gravada em maiúsculas (decisão 19). A action
+                      normaliza de novo no servidor, e aqui é só pra tela mostrar
+                      o que vai ser gravado. */}
                   <Label htmlFor={`lead-auxiliar-${lead.id}`}>Auxiliar Responsável</Label>
                   <Input
                     id={`lead-auxiliar-${lead.id}`}
@@ -694,13 +691,13 @@ export function DecisionModal({
                 </div>
               </div>
 
-              {/* VENDEDORA RESPONSÁVEL — só a Gestão, e com o aviso antes do
-                  clique. As duas consequências da troca (o card da
-                  apresentação muda de agenda, a candidatura sai do rodízio) não
-                  são óbvias pelo rótulo "Vendedora", e a pessoa precisa
-                  lê-las antes, não descobrir depois.
+              {/* Vendedora responsável: só a Gestão, e com o aviso antes do
+                  clique. As duas consequências da troca, que são o card da
+                  apresentação mudando de agenda e a candidatura saindo do
+                  rodízio, não são óbvias pelo rótulo "Vendedora". A pessoa
+                  precisa ler antes, não descobrir depois.
 
-                  Botão próprio, e não o "Salvar decisão": ver `trocarDona`. */}
+                  Botão próprio e não o "Salvar decisão": ver trocarDona. */}
               {ehGestao && (
                 <div className="space-y-2 rounded-lg border border-border p-3">
                   <Label htmlFor={`lead-dona-${lead.id}`}>Vendedora responsável</Label>
@@ -712,11 +709,11 @@ export function DecisionModal({
                       disabled={pending}
                       className="h-10 min-w-56 rounded-lg border border-input bg-background px-2 text-sm"
                     >
-                      {/* DESABILITADA: é o estado de hoje, não um destino. Não
-                          existe caminho para remover a dona — `setLeadSeller`
-                          recusa `""` —, e oferecer a opção como se existisse
-                          deixava a Gestão selecionando um valor que travava o
-                          botão sem dizer por que. */}
+                      {/* Desabilitada: é o estado de hoje, não um destino. Não
+                          existe caminho pra remover a dona, porque o
+                          setLeadSeller recusa string vazia. Oferecer a opção
+                          como se existisse deixava a Gestão selecionando um
+                          valor que travava o botão sem dizer por quê. */}
                       <option value="" disabled>
                         Sem vendedora
                       </option>
@@ -725,10 +722,10 @@ export function DecisionModal({
                           {v.name}
                         </option>
                       ))}
-                      {/* A dona de agora SAIU da equipe: não está entre os
+                      {/* A dona de agora saiu da equipe. Não está entre os
                           destinos, mas mostrar "Sem vendedora" no lugar dela
                           seria mentir sobre quem responde pela candidatura.
-                          Desabilitada porque atribuir a uma inativa é
+                          Desabilitada porque atribuir pra uma inativa é
                           justamente o que não pode. */}
                       {lead.sellerId &&
                         !vendedorasAtivas.some((v) => v.id === lead.sellerId) && (
@@ -753,17 +750,17 @@ export function DecisionModal({
                 </div>
               )}
 
-              {/* A TRILHA DE AUDITORIA, que até 07/12/2026 não existia na tela.
+              {/* A trilha de auditoria, que até 07/12/2026 não existia na tela.
                   O diário era gravado em três eixos e lido em lugar nenhum:
-                  "quem tirou esse lead de mim, e quando?" só tinha resposta
-                  por SQL na mão, o que na prática é não ter resposta.
+                  "quem tirou esse lead de mim, e quando?" só tinha resposta por
+                  SQL na mão, que na prática é não ter resposta.
 
-                  Mais ANTIGO primeiro, ao contrário de um feed: isto é
-                  história de uma candidatura, e ela se lê do começo.
+                  Mais antigo primeiro, ao contrário de um feed. Isto é história
+                  de uma candidatura, e história se lê do começo.
 
-                  Sem evento, nenhum bloco: uma caixa vazia dizendo "nada
-                  aconteceu" ocupa a ficha para não informar nada — e a maioria
-                  das candidaturas nunca mudou de estado. */}
+                  Sem evento, nenhum bloco. Uma caixa vazia dizendo "nada
+                  aconteceu" ocupa a ficha pra não informar nada, e a maioria das
+                  candidaturas nunca mudou de estado. */}
               {lead.diario.length > 0 && (
                 <div className="space-y-2">
                   <Label>Histórico</Label>
@@ -779,10 +776,10 @@ export function DecisionModal({
                 </div>
               )}
 
-              {/* O dropdown de motivo aparece SÓ em REPROVADO (planilha, aba
-                  6), agrupado por categoria na ordem da planilha — é a ordem
-                  em que o negócio pensa os motivos, e reordenar por conta
-                  própria faria a analista procurar. */}
+              {/* O dropdown de motivo aparece só em REPROVADO (planilha, aba
+                  6), agrupado por categoria na ordem da planilha. É a ordem em
+                  que o negócio pensa os motivos, e reordenar por conta própria
+                  faz a analista procurar. */}
               {status === "REPROVADO" && (
                 <div className="space-y-2">
                   <Label htmlFor={`lead-motivo-${lead.id}`}>Motivo de reprovação *</Label>
@@ -804,15 +801,15 @@ export function DecisionModal({
                       </optgroup>
                     ))}
                   </select>
-                  {/* O critério do código escolhido: é o texto que ajuda a
+                  {/* O critério do código escolhido. É o texto que ajuda a
                       decidir, e esconder não economiza nada. */}
                   {criterio && <p className="text-xs text-muted-foreground">{criterio}</p>}
                 </div>
               )}
 
-              {/* CUIDADO abre a justificativa, obrigatória (decisão 8): sem o
-                  texto, o aviso diria "cuidado com esse" sem dizer por quê — e
-                  aviso assim se aprende a ignorar. */}
+              {/* CUIDADO abre a justificativa, obrigatória (decisão 8). Sem o
+                  texto, o aviso diz "cuidado com esse" sem dizer por quê, e
+                  aviso assim a pessoa aprende a ignorar. */}
               {status === "CUIDADO" && (
                 <div className="space-y-2">
                   <Label htmlFor={`lead-justificativa-${lead.id}`}>Justificativa do alerta *</Label>
@@ -835,10 +832,10 @@ export function DecisionModal({
 
         {erro && <p className="mt-3 text-sm text-destructive">{erro}</p>}
 
-        {/* EXCLUSÃO — só a Gestão, e em dois tempos.
-            A confirmação é inline e não `window.confirm`: é o padrão da casa
-            (o cancelamento do Select faz igual) e um diálogo nativo dentro de
-            um portal não respeita nem o tema nem o ESC deste modal.
+        {/* Exclusão: só a Gestão, e em dois tempos.
+            A confirmação é inline e não window.confirm, porque é o padrão da
+            casa (o cancelamento do Select faz igual) e porque diálogo nativo
+            dentro de um portal não respeita nem o tema nem o ESC deste modal.
             Dois tempos porque isto não tem desfazer: as 18 respostas, as duas
             fotos e o diário saem juntos. */}
         {ehGestao && confirmandoExclusao && (
@@ -875,9 +872,9 @@ export function DecisionModal({
           <Button variant="outline" onClick={onClose} disabled={pending}>
             Fechar
           </Button>
-          {/* Longe do "Salvar decisão" e com o visual destrutivo: é a ação que
-              não tem volta, e vizinhança de botão é o que produz clique
-              errado. `ml-auto` empurra para a outra ponta da linha. */}
+          {/* Longe do "Salvar decisão" e com o visual destrutivo. É a ação que
+              não tem volta, e vizinhança de botão é o que produz clique errado.
+              O ml-auto empurra pra outra ponta da linha. */}
           {ehGestao && !confirmandoExclusao && (
             <Button
               variant="outline"
@@ -889,7 +886,7 @@ export function DecisionModal({
               <Trash2 className="h-4 w-4" /> Excluir cadastro
             </Button>
           )}
-          {/* Diz POR QUE o botão está travado. Botão desabilitado sem motivo
+          {/* Diz por que o botão está travado. Botão desabilitado sem motivo
               visível manda a pessoa procurar o campo que falta. */}
           {faltaMotivo && (
             <span className="text-xs text-muted-foreground">

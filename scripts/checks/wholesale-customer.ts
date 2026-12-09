@@ -1,8 +1,8 @@
 /**
  * Checagem do cadastro que nasce da aprovação de uma candidatura.
  *
- * O que está em jogo é o CÓDIGO. `Customer.code` é `@unique` e digitado à mão
- * em toda a casa; um código gerado que colida não dá "aviso", dá exceção de
+ * O risco está no código. `Customer.code` é `@unique` e digitado à mão em toda
+ * a casa; um código gerado que colida não dá "aviso", dá exceção de
  * unicidade derrubando a aprovação da lojista. E um código que mude entre duas
  * aprovações da mesma empresa cria um segundo cadastro a cada ida e volta, o
  * que divide os pedidos dela em dois clientes sem ninguém perceber.
@@ -34,7 +34,7 @@ check("CNPJ limpo vira AT- + dígitos", codigoDoClienteDaCandidatura("1144477700
 check("CNPJ formatado dá o MESMO código", codigoDoClienteDaCandidatura("11.444.777/0001-61"), "AT-11444777000161");
 check("espaços não mudam o código", codigoDoClienteDaCandidatura("  11444777000161  "), "AT-11444777000161");
 
-// IDEMPOTÊNCIA: é a propriedade que impede o segundo cadastro. Aprovar,
+// Idempotência é a propriedade que impede o segundo cadastro. Aprovar,
 // reprovar e aprovar de novo chega sempre ao mesmo lugar.
 check(
   "o mesmo CNPJ dá sempre o mesmo código",
@@ -42,7 +42,7 @@ check(
   true,
 );
 
-// CNPJ incompleto NÃO ganha código inventado: a candidatura é aprovada e fica
+// CNPJ incompleto não ganha código inventado: a candidatura é aprovada e fica
 // sem cadastro, que é reconciliável depois. Um código derivado de meio CNPJ
 // não seria.
 check("CNPJ curto não gera código", codigoDoClienteDaCandidatura("1144477700016"), null);
@@ -53,7 +53,7 @@ check("texto não gera código", codigoDoClienteDaCandidatura("sem cnpj"), null)
 check("CNPJ longo não gera código", codigoDoClienteDaCandidatura("114447770001610"), null);
 
 // O prefixo é o que separa o gerado do digitado. Prendê-lo aqui porque mudá-lo
-// depois faria toda aprovação futura criar um SEGUNDO cadastro para empresas
+// depois faria toda aprovação futura criar um segundo cadastro para empresas
 // que já têm um.
 check(
   "o prefixo é AT-",
@@ -74,7 +74,7 @@ check("cidade aparada", dadosDoClienteDaCandidatura(lead).city, "Campinas");
 // UF em maiúsculas, como `createCustomer` grava: duas caixas diferentes
 // quebrariam qualquer filtro por estado.
 check("UF em maiúsculas", dadosDoClienteDaCandidatura(lead).state, "SP");
-// O telefone vai FORMATADO: a coluna de contato é para ler, e 11 dígitos
+// O telefone vai formatado: a coluna de contato é para ler, e 11 dígitos
 // crus numa lista não se leem.
 check(
   "contato traz telefone formatado e e-mail",

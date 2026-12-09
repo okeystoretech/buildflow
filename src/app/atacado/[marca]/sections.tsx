@@ -6,21 +6,21 @@ import { EditorDeImagem, GatilhoOculto } from "./modo-edicao";
    Seções institucionais da LP de atacado
    ============================================================================
 
-   REGRA QUE GOVERNA ESTE ARQUIVO: nenhuma afirmação comercial é escrita aqui.
-   Toda frase que afirma algo sobre o negócio — margem, tecido, atendimento,
-   exclusividade — vem de `WHOLESALE_CONTENT`, que é transcrição literal da
+   A regra que governa este arquivo: nenhuma afirmação comercial é escrita aqui.
+   Toda frase que afirma algo sobre o negócio, seja margem, tecido, atendimento
+   ou exclusividade, vem de `WHOLESALE_CONTENT`, que é transcrição literal da
    planilha e está travada por digest sha256 numa checagem. O que existe neste
    arquivo em texto fixo são rótulos de estrutura ("Por que revender") e de
    controle ("Preencher o cadastro"), mais a tagline oficial da marca.
-   Prazo, telefone, endereço, ano de fundação e promessa de contato NÃO entram:
+   Prazo, telefone, endereço, ano de fundação e promessa de contato não entram:
    o dono mandou ignorar os da referência e enviar os dele.
 
-   A ORDEM diverge da decisão original da spec (que punha o cadastro antes do
-   FAQ): a referência do dono responde as objeções ANTES de pedir 18 campos, e
+   A ordem diverge da decisão original da spec, que punha o cadastro antes do
+   FAQ: a referência do dono responde as objeções antes de pedir 18 campos, e
    é a ordem que converte melhor. Registrado para a spec ser emendada.
    ========================================================================= */
 
-/** A única seta do sistema de ícones. Traço de 1,25 e nada mais — uma fonte de
+/** A única seta do sistema de ícones. Traço de 1,25 e nada mais. Uma fonte de
  *  ícone inteira para um símbolo é peso que a lojista paga em dados móveis. */
 function Seta({ className }: { className?: string }) {
   return (
@@ -43,8 +43,8 @@ function Seta({ className }: { className?: string }) {
 /** Lugar reservado de imagem. Vazio por enquanto, de propósito: as fotografias
  *  da marca ainda não existem no repositório e inventar imagem seria pior que
  *  não ter. O vazio carrega a inicial da marca em Playfair e uma legenda
- *  discreta, então parece reservado e não quebrado — e quando a foto entrar,
- *  o mesmo contêiner a recebe sem mexer no layout. */
+ *  discreta, então parece reservado e não quebrado. Quando a foto entrar, o
+ *  mesmo contêiner a recebe sem mexer no layout. */
 function LugarImagem({
   marca,
   className,
@@ -65,7 +65,7 @@ function LugarImagem({
         // Sem next/image: `images.unoptimized` esta ligado no projeto, entao o
         // componente nao otimizaria nada e so acrescentaria JS. A imagem ja sai
         // do servidor como webp de 1600 px.
-        // O MESMO componente serve o herói e os três motivos, e o herói é a
+        // O mesmo componente serve o herói e os três motivos, e o herói é a
         // imagem de LCP: `lazy` nele atrasava a descoberta da imagem mais
         // importante na conexão móvel que é o cenário declarado. Derivado do
         // lugar, não passado por prop, para não haver chamada que erre.
@@ -138,7 +138,7 @@ export function Abertura({
       <div className="interno grid items-center gap-10 pb-16 pt-10 lg:grid-cols-2 lg:gap-14 lg:pb-24 lg:pt-16">
         <div>
           {/* A régua é a marca desenhada pela própria página: não há logotipo,
-              e ela corre uma vez na entrada — o único momento animado. */}
+              e ela corre uma vez na entrada, o único momento animado. */}
           <div className="regua-heroi mb-8 max-w-[7rem]" aria-hidden="true" />
 
           <p className="marca-nome assenta-1" style={{ fontSize: "0.95rem" }}>
@@ -191,7 +191,7 @@ export function Abertura({
 }
 
 /** Faixa de métricas. Cada célula afirma algo que a planilha já afirma, com a
- *  condição dela embaixo — é a parte mais comercial do layout e não depende de
+ *  condição dela embaixo. É a parte mais comercial do layout e não depende de
  *  nenhum dado novo. */
 export function Metricas({ celulas }: { celulas: BrandContent["metrics"] }) {
 
@@ -217,7 +217,7 @@ export function Metricas({ celulas }: { celulas: BrandContent["metrics"] }) {
  *
  * Tupla explícita em vez de `` `motivo-${i + 1}` as LugarDeImagem ``: o cast
  * escondia o acoplamento de que `reasons` tem exatamente três itens. Um quarto
- * motivo produzia "motivo-4" — a página caía no espaço reservado e a action
+ * motivo produzia "motivo-4": a página caía no espaço reservado e a action
  * respondia "Lugar de imagem desconhecido", sem nada reclamar antes. Assim o
  * limite é visível ao compilador, e um quarto motivo reusa o último lugar em
  * vez de inventar um que não existe.
@@ -380,8 +380,8 @@ export function Rodape({
           {/* Aviso de privacidade do Art. 9: quem trata, para quê, por quanto
               tempo e como exercer os direitos do Art. 18. Antes havia só a
               finalidade, numa linha. O prazo sai de `privacidade.retencaoDias`,
-              que é a mesma constante que o expurgo usa — página e job não podem
-              discordar sobre quanto tempo o dado fica. */}
+              que é a mesma constante que o expurgo usa, porque página e job não
+              podem discordar sobre quanto tempo o dado fica. */}
           <p className="corpo-pequeno mt-5 max-w-sm text-[hsl(var(--muted-foreground))]">
             Os dados deste cadastro são usados para analisar a sua candidatura a
             revenda, e são tratados por {privacidade.controlador} (CNPJ{" "}
@@ -397,7 +397,7 @@ export function Rodape({
 
         <div className="flex flex-col gap-2 sm:items-end">
           {/* Dois canais, por decisão do dono: a LP é de captação, não de
-              visita. `whatsappLink` pode ser null — ver o comentário em
+              visita. `whatsappLink` pode ser null; ver o comentário em
               wholesale-content.ts: o número publicado tem oito dígitos, e
               montar um `wa.me` exigiria escolher o nono. Sem o link, o número
               aparece como texto, que continua verdadeiro. */}

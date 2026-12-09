@@ -1,11 +1,11 @@
 /**
  * Checagem da régua de entrega do Select.
  *
- * O que está em jogo: a régua é um registro de ENTREGA. Uma etapa que pode ser
- * marcada fora de ordem produz "benefício entregue" num contrato cuja venda
+ * A régua é um registro de entrega. Uma etapa que pode ser marcada fora de
+ * ordem produz "benefício entregue" num contrato cuja venda
  * ainda não foi fechada, e o percentual é lido como se fosse verdade. A
- * invariante é uma só — nenhuma concluída depois de uma pendente — e ela
- * precisa das DUAS guardas: concluir e desfazer.
+ * invariante é uma só, nenhuma concluída depois de uma pendente, e ela
+ * precisa das duas guardas: concluir e desfazer.
  *
  * Rode com: npx tsx scripts/checks/select-roadmap.ts
  */
@@ -56,7 +56,7 @@ check("a segunda libera quando a primeira cai", canCompleteStep(primeiraFeita, 2
 check("a terceira continua travada", canCompleteStep(primeiraFeita, 3), false);
 check("concluir de novo a já concluída: não", canCompleteStep(primeiraFeita, 1), false);
 
-// Desfazer é a MESMA invariante pelo outro lado. Sem esta guarda, desfazer a 1
+// Desfazer é a mesma invariante pelo outro lado. Sem esta guarda, desfazer a 1
 // com a 2 concluída deixa exatamente o estado que canCompleteStep impede.
 const duasFeitas = [
   { sortOrder: 1, done: true },
@@ -67,7 +67,7 @@ check("desfazer a última concluída: pode", canUndoStep(duasFeitas, 2), true);
 check("desfazer a 1 com a 2 concluída: não", canUndoStep(duasFeitas, 1), false);
 check("desfazer uma pendente: não", canUndoStep(duasFeitas, 3), false);
 
-// Etapa que não existe não pode nada — e não pode estourar.
+// Etapa que não existe não pode nada, e não pode estourar.
 check("etapa inexistente não conclui", canCompleteStep(duasFeitas, 99), false);
 check("etapa inexistente não desfaz", canUndoStep(duasFeitas, 99), false);
 
@@ -77,7 +77,7 @@ check("régua vazia é 0%, não divisão por zero", roadmapProgress([]), { done:
 check("tudo concluído é 100%", roadmapProgress([{ sortOrder: 1, done: true }]), { done: 1, total: 1, percent: 100 });
 
 // --- quem pode mexer na regua -----------------------------------------------
-// O escopo da vendedora e a unica guarda que depende de QUEM clicou, e nao do
+// O escopo da vendedora e a unica guarda que depende de quem clicou, e nao do
 // estado da regua. Errar para o lado permissivo deixa uma vendedora registrar
 // entrega no contrato de outra.
 const contrato = { responsibleId: "u-ana" };
@@ -90,14 +90,14 @@ check("outra vendedora NAO mexe", canEditRoadmap({ role: "VENDAS", userId: "u-bi
 check("papel sem relacao com o Select nao mexe", canEditRoadmap({ role: "LOGISTICA", userId: "u-log" }, contrato), false);
 check("papel desconhecido nao mexe", canEditRoadmap({ role: "", userId: "u-ana" }, contrato), false);
 
-// --- as previas nascem CONCLUIDAS -------------------------------------------
+// --- as previas nascem concluidas -------------------------------------------
 // Decisao do dono em 27/10/2026: se o contrato existe, apresentar o servico e
 // fechar a negociacao ja aconteceram. O que esta em jogo e nao estender isso a
-// BENEFICIO: um beneficio nascendo entregue seria entrega registrada sem
+// beneficio: um beneficio nascendo entregue seria entrega registrada sem
 // ninguem ter entregue nada.
 check("as duas previas nascem concluidas", regua.filter((e) => e.done).map((e) => e.label), [...ETAPAS_PREVIAS]);
 check("nenhum beneficio nasce entregue", regua.slice(ETAPAS_PREVIAS.length).every((e) => !e.done), true);
-// A marca e pela POSICAO, nao pelo texto: comparar rotulo quebraria no dia em
+// A marca e pela posicao, nao pelo texto: comparar rotulo quebraria no dia em
 // que alguem corrigisse uma virgula em ETAPAS_PREVIAS.
 check("plano so com beneficio casual nasce com as previas concluidas", buildRoadmapSteps([]).every((e) => e.done), true);
 // A regra de ordem continua valendo por cima: com as duas previas ja feitas, a

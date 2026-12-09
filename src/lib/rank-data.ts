@@ -4,9 +4,9 @@ import { premiacaoDoItem } from "@/lib/campaign-commission";
 import { janelaDoMes, janelaDaSemana, corteLegado, instanteNoFuso } from "@/lib/rank-window";
 import { computeRealizado, vendidoDoVendedor, selectCampaignRows, selectSellerRows } from "@/lib/rank-math";
 import type { SelectSellerRow } from "@/lib/rank-math";
-// O import e CIRCULAR por construcao (`acompanhamento-data` importa
+// O import e circular por construcao (`acompanhamento-data` importa
 // `FATURADO_WHERE` daqui) e e seguro: nenhum dos dois lados usa o import do
-// outro na AVALIACAO do modulo, so dentro de funcao — com binding vivo do ESM,
+// outro na avaliacao do modulo, so dentro de funcao. Com binding vivo do ESM,
 // quando `computeRankData` roda os dois modulos ja estao prontos. Conferido no
 // `next build` e com o valor por loja medido no banco.
 import { computeAcompanhamento } from "@/lib/acompanhamento-data";
@@ -18,7 +18,7 @@ export interface LojaMetaRow {
   /** `null` = nenhuma meta de loja cadastrada no mes. Nunca 0 para "nao cadastrada". */
   meta: number | null;
   realizado: number;
-  /** Percentual inteiro TRUNCADO. `null` sem meta — nao existe % de um alvo que nao existe. */
+  /** Percentual inteiro truncado. `null` sem meta: nao existe % de um alvo que nao existe. */
   pct: number | null;
 }
 
@@ -39,7 +39,7 @@ export interface RankRow {
   /** Instante do corte do ajuste (ISO). null quando não há ajuste. */
   ajusteCorte: string | null;
   /**
-   * Faturado pelo sistema DEPOIS do corte do ajuste — a parcela que soma sobre
+   * Faturado pelo sistema depois do corte do ajuste: a parcela que soma sobre
    * a base. 0 quando não há ajuste ou quando nada entrou desde então.
    */
   vendidoAposAjuste: number;
@@ -60,16 +60,16 @@ export interface CampaignPerf {
   name: string;
   rows: CampaignPerfRow[];
   /**
-   * Presente SÓ na campanha de Select, e é ele que diz à tela que ela é uma.
-   * Quando vem, `rows.qtd` conta CONTRATOS, não peças, e a coluna de premiação
-   * sai da tabela — ver `selectCampaignRows` em `rank-math.ts`.
+   * Presente só na campanha de Select, e é ele que diz à tela que ela é uma.
+   * Quando vem, `rows.qtd` conta contratos, não peças, e a coluna de premiação
+   * sai da tabela. Ver `selectCampaignRows` em `rank-math.ts`.
    *
    * Substituiu a lista nominal de contratos que o bloco mostrava até 26/10/2026:
-   * o dono pediu a venda contabilizada POR VENDEDORA, e as duas tabelas não
+   * o dono pediu a venda contabilizada por vendedora, e as duas tabelas não
    * cabiam no mesmo bloco de altura fixa do telão.
    */
   select?: {
-    /** Selects vendidos no mês nesta campanha — o número do cabeçalho. */
+    /** Selects vendidos no mês nesta campanha: o número do cabeçalho. */
     vendidos: number;
     /** Meta de Selects da equipe no mês (soma dos `targetItems` vinculados). */
     meta: number;
@@ -108,32 +108,32 @@ export interface RankData {
 }
 
 /**
- * "FATURADO" = pedido efetivamente confirmado como venda. Filtro UNICO, usado
+ * "FATURADO" = pedido efetivamente confirmado como venda. Filtro unico, usado
  * tanto pelo rank geral quanto pelo rank de campanhas.
  *
- * REGRA (independente da Loja de Origem): conta o pedido que JA SAIU da analise
- * do Financeiro e nao foi interrompido. Os tres caminhos de confirmacao levam a
- * isso, em qualquer loja:
- *  - Fluxo PADRAO: o Financeiro aprova, gera a comanda e manda para
+ * A regra, independente da Loja de Origem: conta o pedido que ja saiu da
+ * analise do Financeiro e nao foi interrompido. Os tres caminhos de confirmacao
+ * levam a isso, em qualquer loja:
+ *  - Fluxo padrao: o Financeiro aprova, gera a comanda e manda para
  *    AGUARDANDO_IMPRESSAO.
- *  - Fluxo SIMPLIFICADO: o Financeiro marca "Pago" -> PAGO.
- *  - TROCA ("4 - Troca") SEM valor: dispensa o Financeiro e NASCE aprovada — ja
+ *  - Fluxo simplificado: o Financeiro marca "Pago" -> PAGO.
+ *  - Troca ("4 - Troca") sem valor: dispensa o Financeiro e nasce aprovada, ja
  *    entra em AGUARDANDO_IMPRESSAO (loja padrao) ou PAGO (loja simplificada).
- *    Troca COM valor passa pelo Financeiro como os demais.
+ *    Troca com valor passa pelo Financeiro como os demais.
  *
- * POR QUE MUDOU: o criterio anterior dependia da loja — "comandaNumber != null"
+ * Por que mudou: o criterio anterior dependia da loja, "comandaNumber != null"
  * para as lojas de fluxo padrao, "status PAGO/EMBALADO/ENTREGUE/CONCLUIDO" para
- * as simplificadas. Quem entra no fluxo SEM passar pelo Financeiro nunca recebe
- * comanda, entao a MESMA venda somava na loja simplificada e sumia na loja de
- * fluxo padrao — o total do dashboard ficava incompleto justamente nas lojas
+ * as simplificadas. Quem entra no fluxo sem passar pelo Financeiro nunca recebe
+ * comanda, entao a mesma venda somava na loja simplificada e sumia na loja de
+ * fluxo padrao: o total do dashboard ficava incompleto justamente nas lojas
  * padrao. Com um unico criterio de status, toda loja com vendas soma igual.
  *
  * A janela EM_ANALISE continua de fora de proposito: ali a venda ainda nao foi
  * confirmada. Sair de EM_ANALISE e privilegio do Financeiro/Gestao, e o caminho
  * de recusa termina em ESTORNO/ESTORNO_PARCIAL/CANCELADO, que seguem excluidos.
  *
- * EXPORTADO desde 13/11/2026 para o Acompanhamento Gerencial (Comercial), que
- * monta a grade do ano com uma consulta propria. Ele precisa do MESMO criterio
+ * Exportado desde 13/11/2026 para o Acompanhamento Gerencial (Comercial), que
+ * monta a grade do ano com uma consulta propria. Ele precisa do mesmo criterio
  * de venda confirmada: com uma copia do filtro la, o dia em que este mudar as
  * duas telas passariam a mostrar faturamentos diferentes do mesmo mes, e a
  * divergencia apareceria primeiro para quem usa, nao para quem edita.
@@ -145,11 +145,11 @@ export const FATURADO_WHERE = {
 } satisfies Prisma.OrderWhereInput;
 
 /**
- * CORTE PADRAO dos ajustes gravados ANTES da regra incremental (baselineAt
+ * Corte padrao dos ajustes gravados antes da regra incremental (baselineAt
  * nulo). Combinado com o negocio: o valor digitado nesses ajustes responde
  * pelos pedidos criados ate 27/08/2026 as 10:00; tudo criado a partir dai soma.
  *
- * Ancorado no fuso do NEGOCIO, nao no do servidor: em UTC este instante caia
+ * Ancorado no fuso do negocio, nao no do servidor: em UTC este instante caia
  * as 07:00 de Brasilia e o corte pegava tres horas de pedidos a menos.
  *
  * Esta constante so descreve o mes em que foi cravada. Para qualquer outro mes,
@@ -168,8 +168,8 @@ export interface RankPeriod {
 // (do dia 1 ao ultimo dia do mes). Sem period, usa o mes corrente com a
 // janela de "semana atual" ativa.
 export async function computeRankData(period?: RankPeriod): Promise<RankData> {
-  // PREMIAÇÃO de campanha: R$ 5,00 por peça, valor único. Não depende mais do
-  // modelo de venda nem do desconto do pedido — ver src/lib/campaign-commission.ts.
+  // Premiação de campanha: R$ 5,00 por peça, valor único. Não depende mais do
+  // modelo de venda nem do desconto do pedido; ver src/lib/campaign-commission.ts.
   const now = new Date();
   const curMonth = now.getMonth() + 1;
   const curYear = now.getFullYear();
@@ -184,10 +184,10 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
 
   // Janela do mes alvo: [inicioMes, fimMes).
   //
-  // FUSO: ancorada no horario do NEGOCIO (America/Sao_Paulo), nunca no do
-  // servidor. Construir a janela com `new Date(year, month-1, 1)` fazia o mes
-  // virar as 21:00 do ultimo dia quando o processo roda em UTC — e toda venda
-  // feita depois disso era contabilizada no mes seguinte. Ver rank-window.ts.
+  // O fuso e o do negocio (America/Sao_Paulo), nunca o do servidor. Construir
+  // a janela com `new Date(year, month-1, 1)` fazia o mes virar as 21:00 do
+  // ultimo dia quando o processo roda em UTC, e toda venda feita depois disso
+  // era contabilizada no mes seguinte. Ver rank-window.ts.
   const { inicio: inicioMes, fim: fimMes } = janelaDoMes(year, month);
 
   // "Semana" so faz sentido no mes corrente. Em meses passados, a janela de
@@ -197,13 +197,13 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
   // KPI "Maior Venda Semanal" do mes atual.
   const semana = janelaDaSemana(now, year, month);
 
-  // Base de calculo: TODOS os pedidos faturados de TODAS as lojas (ver
-  // FATURADO_WHERE). Nao ha filtro por campanha aqui de proposito:
-  // REGRA DE NEGOCIO -> vendas de itens de CAMPANHA tambem contam no valor
-  // total da Meta Geral (e no rank por vendedor). Nao adicionar filtro de
-  // campaignId nesta query, senao a meta geral passa a ignorar essas vendas.
+  // Base de calculo: todos os pedidos faturados de todas as lojas (ver
+  // FATURADO_WHERE). Nao ha filtro por campanha aqui de proposito. Regra de
+  // negocio: venda de item de campanha tambem conta no valor total da Meta
+  // Geral (e no rank por vendedor). Nao adicionar filtro de campaignId nesta
+  // query, senao a meta geral passa a ignorar essas vendas.
   //
-  // A janela de data entra na QUERY: antes a tabela inteira de pedidos vinha
+  // A janela de data entra na query: antes a tabela inteira de pedidos vinha
   // para a memoria a cada carga do painel (que tem auto-refresh) e o recorte
   // mensal era feito em JavaScript. Como a semana ja e recortada pelo mes,
   // a janela do mes cobre tudo o que o calculo precisa.
@@ -212,12 +212,12 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
     include: { seller: true },
   });
 
-  // AJUSTES MANUAIS do periodo (Ranking > modo de edicao).
+  // Ajustes manuais do periodo (Ranking > modo de edicao).
   //
-  // REGRA DE NEGOCIO (ajuste INCREMENTAL): o valor digitado responde pelo
-  // realizado do vendedor SOMENTE ate o instante do corte (`baselineAt`, o
+  // Regra de negocio, ajuste incremental: o valor digitado responde pelo
+  // realizado do vendedor somente ate o instante do corte (`baselineAt`, o
   // momento em que o ajuste foi salvo). Os pedidos criados a partir do corte
-  // NAO sao descartados — eles SOMAM sobre o valor digitado. Antes o ajuste
+  // nao sao descartados, eles somam sobre o valor digitado. Antes o ajuste
   // substituia o mes inteiro e congelava a linha: qualquer venda registrada
   // depois sumia do ranking.
   //
@@ -225,26 +225,26 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
   // padrao (AJUSTE_CORTE_PADRAO). Ver src/lib/actions/rank-adjustments.ts.
   //
   // O corte padrao so descreve o mes em que foi cravado. Aplicado a um mes
-  // inteiramente posterior, TODO pedido virava "pos-corte", o consolidado ate
-  // o corte zerava e o valor digitado passava a SOMAR sobre o mes inteiro em
-  // vez de substitui-lo — realizado dobrado. `corteLegado` devolve, fora da
+  // inteiramente posterior, todo pedido virava "pos-corte", o consolidado ate
+  // o corte zerava e o valor digitado passava a somar sobre o mes inteiro em
+  // vez de substitui-lo: realizado dobrado. `corteLegado` devolve, fora da
   // janela, a semantica original do ajuste legado. Ver rank-window.ts.
-  // VENDAS DE SELECT DO MES.
+  // Vendas de Select do mes.
   //
-  // Um Select e uma venda de SERVICO: nao passa pelo fluxo de pedidos, nao tem
+  // Um Select e uma venda de servico: nao passa pelo fluxo de pedidos, nao tem
   // comanda e nunca apareceria em `faturados`.
   //
-  // E NAO SOMA NA META DA VENDEDORA. Decisao do dono em 27/10/2026, que
+  // E nao soma na meta da vendedora. Decisao do dono em 27/10/2026, que
   // reverte a de 19/10 (quando somava na individual e na geral): a entrega e
-  // medida pela campanha de Select, que conta CONTRATOS por vendedora, e
+  // medida pela campanha de Select, que conta contratos por vendedora, e
   // creditar o R$ na meta tambem contava a mesma venda duas vezes. Esta
-  // consulta existe HOJE para alimentar a campanha, e so ela.
+  // consulta existe hoje para alimentar a campanha, e so ela.
   //
-  // O VALOR e o TOTAL DO CONTRATO (mensalidade x validade), nao a mensalidade:
+  // O valor e o total do contrato (mensalidade x validade), nao a mensalidade:
   // decisao do dono em 19/10/2026. E o snapshot gravado na adesao, entao
   // reajustar o plano depois nao reescreve o mes ja fechado.
   //
-  // Conta no mes da ADESAO (`createdAt`), como todo pedido conta no mes em que
+  // Conta no mes da adesao (`createdAt`), como todo pedido conta no mes em que
   // foi criado. Cancelado fica de fora pelo mesmo motivo de ESTORNO/CANCELADO
   // ficarem de fora do FATURADO_WHERE: a venda foi desfeita.
   const selectsDoMes = await prisma.selectContract.findMany({
@@ -296,13 +296,13 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       })
     : doMes;
 
-  // Progresso da Meta Geral: realizado é o faturado no MÊS selecionado (mesma
+  // Progresso da Meta Geral: realizado é o faturado no mês selecionado (mesma
   // janela da meta), não o acumulado histórico. Evita % inflado.
-  // Inclui os pedidos vinculados a CAMPANHA (regra de negocio): o valor da
+  // Inclui os pedidos vinculados a campanha (regra de negocio): o valor da
   // venda de campanha soma normalmente no realizado da meta geral.
-  // REGRA DE NEGÓCIO: o volume de vendas para ranking/metas NÃO inclui o frete.
-  // O frete é repasse/custo pago pelo cliente, não receita ganha. Por isso o
-  // cálculo usa `orderValue` (valor da mercadoria) e não `total` (= valor +
+  // Regra de negócio: o volume de vendas para ranking e metas não inclui o
+  // frete, que é repasse/custo pago pelo cliente e não receita ganha. Por isso
+  // o cálculo usa `orderValue` (valor da mercadoria) e não `total` (= valor +
   // frete). Helper único para manter a regra consistente em todo o rank.
   const receita = (o: { orderValue: unknown }) => Number(o.orderValue);
 
@@ -312,18 +312,18 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       return !acc || t > acc.total ? { total: t, nome: o.seller.name } : acc;
     }, null);
 
-  // POPULACAO DO QUADRO: vendedores com meta geral cadastrada no periodo.
+  // Populacao do quadro: vendedores com meta geral cadastrada no periodo.
   //
-  // O KPI "Meta Geral" e a tabela tem de contar a MESMA gente, senao o painel
-  // se contradiz. O numerador somava os pedidos de TODOS os vendedores, o
+  // O KPI "Meta Geral" e a tabela tem de contar a mesma gente, senao o painel
+  // se contradiz. O numerador somava os pedidos de todos os vendedores, o
   // denominador so as metas cadastradas, e a tabela descartava quem nao tem
-  // meta — entao a soma das linhas nunca fechava com o KPI e o percentual saia
-  // inflado. Como `sellerId` e sempre quem CRIOU o pedido, todo pedido lancado
+  // meta, entao a soma das linhas nunca fechava com o KPI e o percentual saia
+  // inflado. Como `sellerId` e sempre quem criou o pedido, todo pedido lancado
   // por GESTAO/FINANCEIRO caia nessa fenda. Ver rank-math.ts.
   const comMeta = new Set(goalsGerais.map((g) => g.userId));
 
   // Nome e escopo para exibicao. Vem da meta (e nao do pedido) porque todo
-  // vendedor do quadro tem meta por definicao — inclusive quem nao vendeu
+  // vendedor do quadro tem meta por definicao, inclusive quem nao vendeu
   // nada no periodo, que precisa de linha para receber ajuste manual.
   const identidade = new Map<string, { nome: string; scope: string | null }>();
   for (const g of goalsGerais) {
@@ -334,18 +334,18 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
   const metaPorVendedor = new Map<string, number>();
   for (const g of goalsGerais) metaPorVendedor.set(g.userId + g.scope, Number(g.amount));
 
-  // O ajuste manual tambem corrige o REALIZADO GERAL: se a venda existiu mas
+  // O ajuste manual tambem corrige o realizado geral: se a venda existiu mas
   // nao foi registrada, ela falta tanto na linha do vendedor quanto no total.
-  // Ajuste de quem nao tem meta e ignorado — nao pode mover um KPI em que a
-  // pessoa nao aparece.
+  // Ajuste de quem nao tem meta e ignorado, porque nao pode mover um KPI em
+  // que a pessoa nao aparece.
   //
-  // maiorSemana / maiorMes NAO sao ajustados de proposito: sao recordes de UM
+  // maiorSemana e maiorMes nao sao ajustados de proposito: sao recordes de um
   // pedido especifico, e um ajuste agregado nao diz qual pedido teria mudado.
   //
-  // O SELECT NAO ENTRA AQUI. Decisao do dono em 27/10/2026, que REVERTE a de
+  // O Select nao entra aqui. Decisao do dono em 27/10/2026, que reverte a de
   // 19/10: o valor do contrato nao influencia o progresso da meta da
-  // vendedora. A venda de servico passou a ter a propria medida — a campanha
-  // de Select conta CONTRATOS por vendedora (ver `selectCampaignRows`) —, e
+  // vendedora. A venda de servico passou a ter a propria medida, a campanha
+  // de Select conta contratos por vendedora (ver `selectCampaignRows`), e
   // somar o R$ aqui tambem creditava a mesma entrega em duas reguas.
   //
   // E uma linha so porque `computeRealizado` alimenta ao mesmo tempo o
@@ -367,8 +367,8 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
 
   const metaGeralPct = metaGeral > 0 ? Math.round((realizadoGeral / metaGeral) * 100) : 0;
 
-  // REGRA DE NEGOCIO: usuarios SEM meta definida no periodo NAO aparecem no
-  // dashboard. O ranking mede progresso contra meta — sem meta cadastrada a
+  // Regra de negocio: usuario sem meta definida no periodo nao aparece no
+  // dashboard. O ranking mede progresso contra meta, e sem meta cadastrada a
   // linha nao tem leitura possivel ("s/ meta") e apenas polui o telao.
   const buildRank = (scope: "VAREJO" | "ATACADO" | null): RankRow[] =>
     [...porVendedor.entries()]
@@ -378,7 +378,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
         // No painel Geral (scope null), usa a meta do vendedor pelo escopo dele.
         const escopoMeta = scope ?? quem?.scope ?? null;
         const meta = escopoMeta ? (metaPorVendedor.get(id + escopoMeta) ?? 0) : 0;
-        // Ajuste manual INCREMENTAL: o valor digitado responde pelo periodo
+        // Ajuste manual incremental: o valor digitado responde pelo periodo
         // ate o corte e o faturado posterior soma sobre ele.
         const aj = ajustePorUser.get(id);
         const vendido = vendidoDoVendedor(v, aj);
@@ -397,9 +397,9 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       })
       // Descarta quem nao tem meta no mes/ano selecionado.
       .filter((r) => r.meta > 0)
-      // ORDEM DO RANKING: pelo PROGRESSO DA META (%), nao pelo valor vendido.
+      // Ordem do ranking: pelo progresso da meta (%), nao pelo valor vendido.
       // O quadro mede cumprimento de meta, e metas sao diferentes entre as
-      // vendedoras — quem vendeu menos em R$ pode estar a frente por ter
+      // vendedoras: quem vendeu menos em R$ pode estar a frente por ter
       // batido uma proporcao maior da propria meta.
       //
       // Desempate 1: maior valor realizado (entre dois 100%, quem entregou o
@@ -408,8 +408,8 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       .sort((a, b) => b.pct - a.pct || b.vendido - a.vendido || a.nome.localeCompare(b.nome, "pt-BR"));
 
   // Campanhas ativas + pedidos vinculados + metas (SalesGoal) vinculadas.
-  // REGRA DE NEGÓCIO (multilojas): itens de campanha vendidos em QUALQUER loja
-  // contam no ranking. Usa o MESMO filtro do rank geral (FATURADO_WHERE) — é o
+  // Regra de negócio (multilojas): item de campanha vendido em qualquer loja
+  // conta no ranking. Usa o mesmo filtro do rank geral (FATURADO_WHERE), e é o
   // que garante que as duas somas não divirjam quando o critério mudar.
   const campaignsRaw = await prisma.campaign.findMany({
     where: { active: true },
@@ -460,9 +460,9 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       cur.qtd += qtdPedido;
       // Premiação do pedido = peças × R$ 5,00, sem qualquer variação.
       cur.premiacao += premiacaoDoItem(qtdPedido);
-      // REGRA DE NEGOCIO: a coluna "Valor" NAO usa mais o total do pedido.
+      // Regra de negocio: a coluna "Valor" nao usa mais o total do pedido.
       // Agora soma os valores registrados individualmente nos itens de campanha
-      // DESTA campanha (CampaignItem.value). Pedidos antigos, sem itens, somam 0.
+      // desta campanha (CampaignItem.value). Pedidos antigos, sem itens, somam 0.
       const itensDestaCampanha = (o.campaignItems ?? []).filter(
         (it: any) => it.campaignId === c.id,
       );
@@ -470,7 +470,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       porVend.set(o.sellerId, cur);
     }
     const rows: CampaignPerfRow[] = [...porVend.values()]
-      // Mesma regra do ranking: sem meta de itens vinculada a ESTA campanha, o
+      // Mesma regra do ranking: sem meta de itens vinculada a esta campanha, o
       // vendedor nao entra na tabela de performance (mesmo tendo vendido).
       .filter((v) => v.meta > 0)
       .map((v) => {
@@ -478,17 +478,17 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
         return { nome: v.nome, meta: v.meta, qtd: v.qtd, valor: v.valor, premiacao: v.premiacao, pct };
       })
       .sort((a, b) => b.pct - a.pct || b.qtd - a.qtd);
-    // A CAMPANHA SELECT mostra outra coisa: a lista de contratos vendidos, nao
+    // A campanha Select mostra outra coisa: a lista de contratos vendidos, nao
     // a tabela de pecas por vendedora. Um Select nao tem "quantidade de pecas";
     // o que se confere e quem comprou, que plano e por quanto.
     //
-    // A ATRIBUICAO E PELA MARCA (`Campaign.selectBrand`), nao pelo nome: a
+    // A atribuicao e pela marca (`Campaign.selectBrand`), nao pelo nome: a
     // venda declara a marca na adesao e cai na campanha daquela marca. Com o
     // nome, renomear a campanha no cadastro parava a atribuicao em silencio.
     if (c.selectBrand) {
-      // `rows` calculado acima NAO serve aqui: ele soma `itemCount` dos pedidos
-      // da campanha, e um Select nao passa pelo fluxo de pedidos — daria zero
-      // em toda linha. A contagem e de CONTRATOS, e a regra e pura, em
+      // `rows` calculado acima nao serve aqui: ele soma `itemCount` dos pedidos
+      // da campanha, e um Select nao passa pelo fluxo de pedidos, daria zero
+      // em toda linha. A contagem e de contratos, e a regra e pura, em
       // `selectCampaignRows`, para o check exercita-la sem banco.
       const vendasDaMarca = selectsDoMes.filter((v) => v.brand === c.selectBrand);
       return {
@@ -510,7 +510,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
           vendidos: vendasDaMarca.length,
           // Meta de Selects do mes: a soma das metas de itens vinculadas a esta
           // campanha. E o mesmo campo (`targetItems`) que as outras campanhas
-          // usam para "pecas" — aqui um item e um Select.
+          // usam para "pecas": aqui um item e um Select.
           meta: c.goals.reduce((a: number, g: any) => a + (g.targetItems ?? 0), 0),
         },
       };
@@ -528,18 +528,18 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
     })),
   );
 
-  // METAS DAS LOJAS — a MESMA conta do Acompanhamento Gerencial, nao uma copia
+  // Metas das lojas: a mesma conta do Acompanhamento Gerencial, nao uma copia
   // dela.
   //
   // Tentei somar o `porVendedor` que este arquivo ja tem em mao e nao serve:
-  // ele so contem quem tem META INDIVIDUAL cadastrada (ver `computeRealizado`),
-  // enquanto a loja responde pelo faturamento de TODA vendedora que a tem como
+  // ele so contem quem tem meta individual cadastrada (ver `computeRealizado`),
+  // enquanto a loja responde pelo faturamento de toda vendedora que a tem como
   // principal. Agrupar aquele mapa daria, para a mesma loja e o mesmo mes, um
-  // numero menor do que o Acompanhamento mostra — duas telas discordando sobre
+  // numero menor do que o Acompanhamento mostra, duas telas discordando sobre
   // dinheiro. Reescrever a soma aqui daria o mesmo risco pela outra porta: foi
   // assim que a devolucao passou a sair duas vezes do faturamento (16/11/2026).
   //
-  // Uma chamada por loja porque a grade e de UMA loja por construcao, e em
+  // Uma chamada por loja porque a grade e de uma loja por construcao, e em
   // `Promise.all` para o tempo de parede ser o de uma. A celula do mes exibido
   // sai pronta, com meta, realizado e ajuste manual ja aplicados.
   const lojasAtivas = await prisma.originStore.findMany({
@@ -556,7 +556,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
         nome: l.name,
         meta: celula.meta,
         realizado: celula.realizado,
-        // TRUNCADO, nunca arredondado, pelo mesmo motivo do painel do
+        // Truncado, nunca arredondado, pelo mesmo motivo do painel do
         // Acompanhamento: `tierColor` vira verde exatamente em 100, e
         // arredondar 99,6 para "100%" poria o rotulo dizendo que bateu a meta
         // ao lado de uma barra azul dizendo que nao.

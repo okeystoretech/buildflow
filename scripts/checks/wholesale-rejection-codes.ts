@@ -1,10 +1,10 @@
 // Checagem da taxonomia de reprovação da Análise de Clientes.
 // Rodar com: npx tsx scripts/checks/wholesale-rejection-codes.ts
 //
-// O que está em jogo: este módulo é a única fonte dos motivos de recusa. Um
-// código que exista no dropdown e não aqui é recusado na gravação; um que
-// exista aqui e não na planilha é motivo inventado num registro que a Gestão
-// vai analisar depois. A contagem e a ordem são, portanto, parte do contrato.
+// Este módulo é a única fonte dos motivos de recusa. Um código que exista no
+// dropdown e não aqui é recusado na gravação; um que exista aqui e não na
+// planilha é motivo inventado num registro que a Gestão vai analisar depois.
+// A contagem e a ordem são, portanto, parte do contrato.
 import {
   REJECTION_CODES,
   findRejectionCode,

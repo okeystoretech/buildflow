@@ -6,17 +6,17 @@ import { FileDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
- * BAIXAR RELATÓRIO — o PDF gerencial do recorte que está na tela.
+ * Baixar relatório: o PDF gerencial do recorte que está na tela.
  *
- * SEM MODAL DE PERÍODO, ao contrário do relatório do Histórico de Vendas. Lá o
+ * Sem modal de período, ao contrário do relatório do Histórico de Vendas. Lá o
  * relatório é um documento com um recorte declarado, e a tela é só navegação;
- * aqui foi pedido "o PDF do que a tela já mostra", então a barra de filtros É a
+ * aqui foi pedido "o PDF do que a tela já mostra", então a barra de filtros é a
  * escolha do recorte. Um segundo lugar para escolher período deixaria a pessoa
  * com dois recortes abertos ao mesmo tempo e um arquivo que não bate com os
  * números que ela está olhando.
  *
- * OS PARÂMETROS SÃO REENVIADOS UM A UM, e não `searchParams` inteiro: status,
- * busca, motivo e compra ficam de fora de propósito — são os filtros que
+ * Os parâmetros são reenviados um a um, e não `searchParams` inteiro: status,
+ * busca, motivo e compra ficam de fora de propósito, porque são os filtros que
  * distorcem o painel (a taxa de aprovação de um recorte "só aprovadas" é 100%),
  * e a rota os ignora pelo mesmo motivo. Mandá-los daria a impressão de que
  * valem.

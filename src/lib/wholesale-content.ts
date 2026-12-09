@@ -2,37 +2,37 @@
  * Copy institucional das LPs de atacado, transcrita da planilha
  * "Database - LP Atacado (OKEY & Lov Club)" e do anexo A da spec.
  *
- * COMPARTILHADO ENTRE AS MARCAS de propósito: as abas se chamam "Por que
+ * Compartilhado entre as marcas de propósito: as abas se chamam "Por que
  * revender (marca)" e o texto diz "nossa marca", nunca OKEY. Só a identidade
- * visual e o nome exibido diferem — é isso que faz a Fase 2 ser uma LP e um
+ * visual e o nome exibido diferem, e é isso que faz a Fase 2 ser uma LP e um
  * valor, não uma migration (decisão 3).
  *
- * Cada bloco é definido UMA vez e reutilizado pelas duas marcas. Duas cópias
- * do mesmo texto divergem na primeira edição, e aí as duas páginas passam a
+ * Cada bloco é definido uma vez e reutilizado pelas duas marcas. Duas cópias do
+ * mesmo texto divergem na primeira edição, e aí as duas páginas passam a
  * prometer coisas diferentes.
  *
- * NÃO REESCREVA ESTE TEXTO. São promessas comerciais (margem de até 100%,
- * exclusividade territorial, tecidos da Linha Italiana Premium) numa página
+ * Não reescreva este texto. São promessas comerciais, margem de até 100%,
+ * exclusividade territorial, tecidos da Linha Italiana Premium, numa página
  * pública. Mudança de texto é decisão da marca, não de implementação.
  *
- * Duas grafias parecem erro e são transcrição deliberada, conferida na
- * planilha: "rodoviário/expressa" (vantagem 2) contra "rodoviário expresso"
- * (FAQ do grupo 2) são células distintas do negócio; e o ponto depois do
- * parêntese em "(Consulte os critérios junto à nossa equipe)." também é do
- * original. Não "arrume" nenhuma das duas.
+ * Duas grafias parecem erro e são transcrição deliberada, conferida na planilha:
+ * "rodoviário/expressa" (vantagem 2) contra "rodoviário expresso" (FAQ do grupo
+ * 2) são células distintas do negócio, e o ponto depois do parêntese em
+ * "(Consulte os critérios junto à nossa equipe)." também é do original. Não
+ * "arrume" nenhuma das duas.
  */
 
 /**
- * Os três motivos. Título e subtítulo são da planilha; o `body` NÃO É.
+ * Os três motivos. Título e subtítulo são da planilha, o body não é.
  *
- * A planilha só traz título e subtítulo para estes três (ao contrário das
- * vantagens, que já vêm com parágrafo). Os parágrafos abaixo foram escritos em
+ * A planilha só traz título e subtítulo pra estes três, ao contrário das
+ * vantagens, que já vêm com parágrafo. Os parágrafos abaixo foram escritos em
  * 16/10/2026, com autorização do dono, sob uma restrição: nenhuma afirmação
- * NOVA. Cada frase reaproveita uma afirmação que a planilha já aprovou em
- * outro lugar desta mesma página — e é por isso que o parágrafo 1 repete a
- * condição da margem, o 2 a Linha Italiana Premium e o 3 o critério da
- * exclusividade. Se a marca quiser dizer algo que a planilha não diz, o texto
- * volta a ser decisão dela, não daqui.
+ * nova. Cada frase reaproveita uma afirmação que a planilha já aprovou em outro
+ * lugar desta mesma página, e é por isso que o parágrafo 1 repete a condição da
+ * margem, o 2 a Linha Italiana Premium e o 3 o critério da exclusividade. Se a
+ * marca quiser dizer algo que a planilha não diz, o texto volta a ser decisão
+ * dela, não daqui.
  */
 const REASONS = [
   {
@@ -139,16 +139,16 @@ const FAQ = [
 /**
  * A faixa de métricas e os dois pares da abertura.
  *
- * ESTAVAM NO TSX, e é por isso que mudaram de lugar. `sections.tsx` estabelece
- * no próprio cabeçalho que "nenhuma afirmação comercial é escrita aqui" — e
- * então afirmava, em texto fixo, margem, tecido, atendimento e exclusividade.
- * Todas rastreáveis ao anexo A (FAQ 3, FAQ 4, vantagem 1), nada inventado; o
- * problema era a GARANTIA: fora do digest, essas dez frases podiam ser editadas
- * sem nenhuma checagem ficar vermelha, enquanto a decisão do dono de não abrir
- * texto à edição existe justamente porque "a garantia de que ninguém publica
- * promessa que o negócio não fez vale mais que a comodidade".
+ * Estavam no TSX, e é por isso que mudaram de lugar. O sections.tsx estabelece
+ * no próprio cabeçalho que "nenhuma afirmação comercial é escrita aqui", e então
+ * afirmava, em texto fixo, margem, tecido, atendimento e exclusividade. Todas
+ * rastreáveis ao anexo A (FAQ 3, FAQ 4, vantagem 1), nada inventado. O problema
+ * era a garantia: fora do digest, essas dez frases podiam ser editadas sem
+ * nenhuma checagem ficar vermelha, enquanto a decisão do dono de não abrir texto
+ * à edição existe justamente porque "a garantia de que ninguém publica promessa
+ * que o negócio não fez vale mais que a comodidade".
  *
- * `nota` carrega a CONDIÇÃO junto do número, sempre. A planilha condiciona a
+ * A nota carrega a condição junto do número, sempre. A planilha condiciona a
  * margem ("até 100%, variando conforme a linha de produtos e o volume"), e
  * número sem condição é promessa que o negócio não fez.
  */
@@ -175,38 +175,38 @@ const METRICS = [
   },
 ] as const;
 
-/** Os dois pares trazidos para perto da ação, na abertura. */
+/** Os dois pares trazidos pra perto da ação, na abertura. */
 const HIGHLIGHTS = [
   { termo: "Margem na revenda", valor: "Até 100%, conforme a linha e o volume" },
   { termo: "Exclusividade", valor: "Por região, sob critério" },
 ] as const;
 
 /**
- * A frase do preview do WhatsApp, que é a PRIMEIRA coisa que a lojista lê.
+ * A frase do preview do WhatsApp, que é a primeira coisa que a lojista lê.
  *
- * `{marca}` é substituído pelo nome exibido. Estava no `generateMetadata` como
- * template literal, afirmando "margem de até 100%" sem a condição — a
- * afirmação mais exposta da página era a única sem o "varia conforme".
+ * O {marca} é substituído pelo nome exibido. Estava no generateMetadata como
+ * template literal, afirmando "margem de até 100%" sem a condição: a afirmação
+ * mais exposta da página era a única sem o "varia conforme".
  */
 /**
  * Aviso de privacidade da LP. Atende o Art. 9 da LGPD, que exige que o titular
- * saiba QUEM trata, PARA QUÊ, POR QUANTO TEMPO e COMO exercer os direitos do
- * Art. 18 — a página tinha só a finalidade, numa linha.
+ * saiba quem trata, pra quê, por quanto tempo e como exercer os direitos do Art.
+ * 18. A página tinha só a finalidade, numa linha.
  *
- * `email` é o canal do Art. 18 e foi trocado em 17/10/2026, a pedido do dono,
- * de `contato@okeystore.com.br` (o endereço publicado no site da marca) para
- * `okeytecnologia@gmail.com`. O que o Art. 9 exige é um canal que FUNCIONE e
- * seja atendido — o domínio do endereço não importa; quem responde, sim.
+ * O email é o canal do Art. 18 e foi trocado em 17/10/2026, a pedido do dono, de
+ * contato@okeystore.com.br, o endereço publicado no site da marca, pra
+ * okeytecnologia@gmail.com. O que o Art. 9 exige é um canal que funcione e seja
+ * atendido. O domínio do endereço não importa, quem responde importa.
  *
- * `controlador` é a RAZÃO SOCIAL, não o nome comercial: "Okey Store Handmade" é
+ * O controlador é a razão social, não o nome comercial: "Okey Store Handmade" é
  * marca, e o Art. 9 pede o agente de tratamento. CNPJ e e-mail conferidos na
  * política de privacidade do próprio site da marca (okeystore.com.br) em
- * 16/10/2026; a razão social veio do dono, porque o site não a publica.
+ * 16/10/2026, e a razão social veio do dono, porque o site não publica ela.
  *
- * `retencaoDias` é 90 por decisão do dono (16/10/2026) e é o MESMO número que o
- * job de expurgo usa — ver `src/lib/wholesale-retention.ts`. Declarar aqui um
- * prazo e apagar noutro é a forma mais fácil de a página mentir: o valor tem
- * uma fonte só.
+ * O retencaoDias é 90 por decisão do dono (16/10/2026) e é o mesmo número que o
+ * job de expurgo usa, ver src/lib/wholesale-retention.ts. Declarar um prazo aqui
+ * e apagar noutro é a forma mais fácil da página mentir: o valor tem uma fonte
+ * só.
  *
  * Não confundir com os 6 meses de registro de acesso da política do site: é
  * outro dado, de outro tratamento.
@@ -220,19 +220,19 @@ const PRIVACIDADE = {
 
 /**
  * Os canais no rodapé. WhatsApp e e-mail apenas, por decisão do dono
- * (16/10/2026): a LP é de captação, não de visita, e endereço convida a
- * aparecer na loja. O telefone da fábrica fica fora pelo mesmo motivo.
+ * (16/10/2026): a LP é de captação, não de visita, e endereço convida a aparecer
+ * na loja. O telefone da fábrica fica fora pelo mesmo motivo.
  *
- * O NÚMERO VEIO DO DONO, não do site. O site publica "(85) 9605.4844" — oito
+ * O número veio do dono, não do site. O site publica "(85) 9605.4844", oito
  * dígitos, e celular brasileiro tem nove. O nono dígito não estava publicado, e
- * montar o `wa.me` a partir do que o site mostra exigiria escolher um dígito:
- * um dígito escolhido manda a lojista para o WhatsApp de um estranho. O dono
- * confirmou +55 85 99605-4844 em 16/10/2026, e é de lá que sai o link.
+ * montar o wa.me a partir do que o site mostra exigiria escolher um dígito. Um
+ * dígito escolhido manda a lojista pro WhatsApp de um estranho. O dono confirmou
+ * +55 85 99605-4844 em 16/10/2026, e é de lá que sai o link.
  *
- * `whatsappLink` é o número em dígitos puros com código do país, a forma que o
- * wa.me exige; `whatsapp` é a forma que a lojista lê. Os dois saem da mesma
- * decisão, e `scripts/checks/wholesale-content.ts` confere que o link tem os 13
- * dígitos de um celular brasileiro (55 + DDD + 9) — ou é null, e nada no meio.
+ * O whatsappLink é o número em dígitos puros com código do país, a forma que o
+ * wa.me exige, e o whatsapp é a forma que a lojista lê. Os dois saem da mesma
+ * decisão, e o scripts/checks/wholesale-content.ts confere que o link tem os 13
+ * dígitos de um celular brasileiro (55 + DDD + 9), ou é null, e nada no meio.
  */
 const CONTATO = {
   whatsapp: "(85) 99605-4844",
@@ -241,36 +241,36 @@ const CONTATO = {
 } as const;
 
 /**
- * A Lov Club é outra PESSOA JURÍDICA, não outra marca da mesma: controlador e
- * CNPJ próprios, informados pelo dono em 27/10/2026. Por isso estes dois
- * blocos existem à parte, e não como um campo a mais no compartilhado — o
- * aviso de privacidade do rodapé nomeia quem responde pelos dados, e nomear a
- * empresa errada ali não é detalhe de copy.
+ * A Lov Club é outra pessoa jurídica, não outra marca da mesma: controlador e
+ * CNPJ próprios, informados pelo dono em 27/10/2026. Por isso estes dois blocos
+ * existem à parte, e não como um campo a mais no compartilhado. O aviso de
+ * privacidade do rodapé nomeia quem responde pelos dados, e nomear a empresa
+ * errada ali não é detalhe de copy.
  */
 const PRIVACIDADE_LOV = {
   controlador: "Trajano Confecções LTDA",
   cnpj: "16.838.144/0001-51",
-  // O MESMO e-mail da OKEY, confirmado pelo dono em 27/10/2026 — não é sobra
-  // do bloco compartilhado. É o canal do Art. 18 da LGPD (acesso, correção,
-  // exclusão), e as duas empresas atendem por ele.
+  // O mesmo e-mail da OKEY, confirmado pelo dono em 27/10/2026. Não é sobra do
+  // bloco compartilhado: é o canal do Art. 18 da LGPD, acesso, correção e
+  // exclusão, e as duas empresas atendem por ele.
   email: "okeytecnologia@gmail.com",
   retencaoDias: 90,
 } as const;
 
 /**
- * O NÚMERO VEIO DO DONO, duas vezes — e a segunda é o que torna o link
- * possível. Ele informou "+55 85 8169-6371", oito dígitos, e celular
- * brasileiro tem nove: o link ficou NULL, porque escolher o nono dígito manda
- * a lojista para o WhatsApp de um estranho. Em 27/10/2026 ele confirmou o
- * nono — um 9 logo depois do 85 —, e é só de lá que sai o `wa.me`.
+ * O número veio do dono, duas vezes, e a segunda é o que torna o link possível.
+ * Ele informou "+55 85 8169-6371", oito dígitos, e celular brasileiro tem nove:
+ * o link ficou null, porque escolher o nono dígito manda a lojista pro WhatsApp
+ * de um estranho. Em 27/10/2026 ele confirmou o nono, um 9 logo depois do 85, e
+ * é só de lá que sai o wa.me.
  *
  * É a mesma sequência que a OKEY percorreu em 16/10: número publicado com oito
  * dígitos, link null, dono confirma, link nasce. Fica registrado porque o
- * caminho curto (deduzir o dígito) parece sempre inofensivo e nunca é.
+ * caminho curto, deduzir o dígito, parece sempre inofensivo e nunca é.
  *
- * `whatsappLink` é o número em dígitos puros com código do país, a forma que o
- * wa.me exige; `whatsapp` é a forma que a lojista lê. O check confere os 13
- * dígitos de um celular brasileiro (55 + DDD + 9) — ou null, e nada no meio.
+ * O whatsappLink é o número em dígitos puros com código do país, a forma que o
+ * wa.me exige, e o whatsapp é a forma que a lojista lê. O check confere os 13
+ * dígitos de um celular brasileiro (55 + DDD + 9), ou null, e nada no meio.
  *
  * O e-mail é o mesmo da OKEY, confirmado pelo dono na mesma data.
  */
@@ -298,7 +298,8 @@ export interface BrandContent {
 
 // Os itens são compartilhados por referência entre as marcas, de propósito: a
 // planilha não diferencia a copy por marca, só o nome exibido muda. A cópia rasa
-// não promete independência; nada pode mutar o conteúdo de uma marca em runtime.
+// não promete independência, e nada pode mutar o conteúdo de uma marca em
+// runtime.
 export const WHOLESALE_CONTENT: Record<"OKEY" | "LOV_CLUB", BrandContent> = {
   OKEY: {
     brandName: "OKEY",
@@ -318,8 +319,8 @@ export const WHOLESALE_CONTENT: Record<"OKEY" | "LOV_CLUB", BrandContent> = {
     faq: FAQ.map((g) => ({ group: g.group, items: [...g.items] })),
     metrics: [...METRICS],
     highlights: [...HIGHLIGHTS],
-    // Controlador, CNPJ e telefone SÃO da Lov, não os da OKEY: outra pessoa
-    // jurídica (ver PRIVACIDADE_LOV e CONTATO_LOV).
+    // Controlador, CNPJ e telefone são os da Lov, não os da OKEY: outra pessoa
+    // jurídica. Ver PRIVACIDADE_LOV e CONTATO_LOV.
     privacidade: { ...PRIVACIDADE_LOV },
     contato: { ...CONTATO_LOV },
     metaDescription: META_DESCRIPTION.replace("{marca}", "Lov Club"),

@@ -7,19 +7,19 @@ import type { DiaDisponivel } from "@/lib/disponibilidade";
 /**
  * O calendário de agendamento da apresentação, no lugar do campo cru.
  *
- * ANTES daqui o campo era um `datetime-local`: a lojista digitava qualquer
- * instante e descobria no dia que a vendedora já estava em outro compromisso —
+ * Antes daqui o campo era um `datetime-local`: a lojista digitava qualquer
+ * instante e descobria no dia que a vendedora já estava em outro compromisso,
  * ou marcava domingo às 03:40 e ninguém via. Agora ela só consegue clicar em
  * horário que a agenda do Comercial tem livre, e o primeiro deles já vem
  * escolhido (regra do dono: sugerir, deixando trocar).
  *
- * QUEM DECIDE CONTINUA SENDO O SERVIDOR. Esta tela é conveniência: lê a mesma
+ * Quem decide continua sendo o servidor. Esta tela é conveniência: lê a mesma
  * conta (`/api/atacado/disponibilidade`) que o envio repete antes de gravar.
- * Se o endpoint cair, o campo cru volta — ver `children`: o formulário não pode
+ * Se o endpoint cair, o campo cru volta. Ver `children`: o formulário não pode
  * parar de aceitar candidatura porque o calendário não carregou.
  *
- * O VALOR enviado é o mesmo de antes, "AAAA-MM-DDTHH:MM", e sai de um grupo de
- * <input type="radio"> de verdade — não de campo escondido. É o que mantém o
+ * O valor enviado é o mesmo de antes, "AAAA-MM-DDTHH:MM", e sai de um grupo de
+ * <input type="radio"> de verdade, não de campo escondido. É o que mantém o
  * `required` nativo valendo: sem horário escolhido, o balão do navegador aponta
  * a pergunta na etapa dona dela, como nos outros dezessete campos.
  */
@@ -59,7 +59,7 @@ export function CalendarioApresentacao({
   const [dados, setDados] = useState<Resposta | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [dia, setDia] = useState("");
-  // A sugestão é dada UMA vez, na primeira carga: repetida a cada troca de mês,
+  // A sugestão sai uma vez só, na primeira carga. Repetida a cada troca de mês,
   // ela sobrescreveria o horário que a lojista acabou de escolher.
   const sugeriu = useRef(false);
 

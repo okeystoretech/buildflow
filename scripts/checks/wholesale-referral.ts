@@ -1,10 +1,10 @@
 // Checagem da atribuição de lead por link de indicação.
 // Rodar com: npx tsx scripts/checks/wholesale-referral.ts
 //
-// O que está em jogo: esta função decide de quem é a lojista que acabou de se
-// cadastrar. Errar para o lado permissivo entrega lead a quem não pode mais
-// receber (vendedora desativada, ou que virou VAREJO depois de o link
-// circular); errar para o lado restritivo descarta candidata real.
+// Esta função decide de quem é a lojista que acabou de se cadastrar. Errar
+// para o lado permissivo entrega lead a quem não pode mais receber (vendedora
+// desativada, ou que virou VAREJO depois de o link circular); errar para o
+// lado restritivo descarta candidata real.
 import {
   generateReferralCode,
   isWellFormedReferralCode,
@@ -33,7 +33,7 @@ const apta: ReferralCandidate = {
 
 check("vendedora de atacado ativa recebe o lead", resolveReferral("ABCDEFGH23", [apta]), "u-apta");
 
-// --- Review Focus 3: o link já circulou; a pessoa mudou depois ---
+// --- foco 3 da revisão: o link já circulou; a pessoa mudou depois ---
 check(
   "vendedora desativada: lead fica sem dono",
   resolveReferral("ABCDEFGH23", [{ ...apta, active: false }]),
@@ -62,7 +62,7 @@ check("código inexistente", resolveReferral("ZZZZZZZZ99", [apta]), null);
 check("código malformado", resolveReferral("abc", [apta]), null);
 check("lista vazia", resolveReferral("ABCDEFGH23", []), null);
 
-// Casamento é EXATO: minúscula não casa, para não existirem dois códigos que
+// Casamento é exato: minúscula não casa, para não existirem dois códigos que
 // levam ao mesmo lugar por caminhos diferentes.
 check("minúscula não casa", resolveReferral("abcdefgh23", [apta]), null);
 

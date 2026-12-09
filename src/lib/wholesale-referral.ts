@@ -3,12 +3,12 @@ import { randomBytes } from "crypto";
 /**
  * Link de indicação: como um lead da LP pública encontra a vendedora dona.
  *
- * O PARÂMETRO NÃO É O userId (decisão 13). Um `?v=<userId>` vazaria ids
+ * O parâmetro não é o userId (decisão 13). Um `?v=<userId>` vazaria ids
  * internos, seria enumerável e deixaria qualquer pessoa apontar submissões
  * para qualquer vendedora. O código é opaco, aleatório e único, e pode ser
  * rotacionado se vazar.
  *
- * Função PURA de propósito: quem chama carrega os candidatos do banco e
+ * Função pura de propósito: quem chama carrega os candidatos do banco e
  * obedece ao veredito, e um script confere a regra sem subir Postgres.
  */
 
@@ -45,11 +45,11 @@ export interface ReferralCandidate {
 /**
  * De quem é este lead? Devolve o id da vendedora, ou null.
  *
- * NUNCA lança e nunca devolve erro: código ausente, malformado, inexistente,
+ * Nunca lança e nunca devolve erro: código ausente, malformado, inexistente,
  * de usuária desativada ou que deixou de ser VENDAS+ATACADO resolve para null,
  * e o lead entra sem dono para a Gestão distribuir (decisão 14). O link pode
- * ter circulado por meses antes de alguém clicar — a elegibilidade é conferida
- * no momento do envio, não no da geração.
+ * ter circulado por meses antes de alguém clicar, e a elegibilidade é
+ * conferida no momento do envio, não no da geração.
  */
 export function resolveReferral(
   code: string | null | undefined,
@@ -73,7 +73,7 @@ export function brandSlug(brand: "OKEY" | "LOV_CLUB"): string {
  * O texto que o botão "Copiar link de indicação" entrega.
  * `baseUrl` vem de variável de ambiente, não do Host da requisição (decisão
  * 35): o botão é clicado dentro do dashboard, mas o link vai para fora, e
- * inferir do Host produz link quebrado atrás do proxy do EasyPanel — erro que
+ * inferir do Host produz link quebrado atrás do proxy do EasyPanel. Erro que
  * só apareceria no celular da lojista.
  */
 export function buildReferralLink(

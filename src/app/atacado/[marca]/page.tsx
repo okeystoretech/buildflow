@@ -10,7 +10,7 @@ import { Abertura, Cabecalho, Metricas, Motivos, Perguntas, Rodape, Vantagens } 
 // robots, themeColor e a identidade da página vêm do layout do mundo (decisões
 // 28 e 30); aqui só o que varia por marca.
 //
-// Rota DINÂMICA de propósito: lê `?r=` para atribuir o cadastro à vendedora que
+// Rota dinâmica de propósito: lê `?r=` para atribuir o cadastro à vendedora que
 // compartilhou o link. Por isso não há `generateStaticParams` (não prerenderiza
 // nada aqui; não o recoloque esperando isso). Slug inválido vira 404 por
 // `getBrandContent` + `notFound()`.
@@ -22,12 +22,12 @@ export async function generateMetadata(props: { params: Promise<{ marca: string 
   const nome = marca.content.brandName;
   return {
     title: `Seja revendedora | ${nome}`,
-    // Descrição por marca: o preview do WhatsApp — único canal por onde este
-    // link circula — herdava a do dashboard e anunciava a marca da lojista como
+    // Descrição por marca. O preview do WhatsApp, único canal por onde este
+    // link circula, herdava a do dashboard e anunciava a marca da lojista como
     // "Logística e controle de vendas".
-    // Do módulo travado pelo digest, não escrita aqui: é a afirmação comercial
-    // MAIS exposta da página (o preview do WhatsApp é a primeira coisa que a
-    // lojista lê) e era a única que omitia a condição da margem.
+    // Vem do módulo travado pelo digest, não escrita aqui: é a afirmação
+    // comercial mais exposta da página (o preview do WhatsApp é a primeira
+    // coisa que a lojista lê) e era a única que omitia a condição da margem.
     description: marca.content.metaDescription,
     openGraph: {
       title: `Seja revendedora | ${nome}`,
@@ -56,24 +56,24 @@ export default async function MarcaPage(
   const r = Array.isArray(searchParams.r) ? searchParams.r[0] : searchParams.r;
 
   // As imagens trocáveis pelo dono (spec de 16/10). Lugar sem entrada cai no
-  // espaço reservado — é o que mantém a página correta antes de qualquer upload
-  // e se o manifesto for apagado.
+  // espaço reservado, e é o que mantém a página correta antes de qualquer
+  // upload e se o manifesto for apagado.
   const assets = await lerManifesto(params.marca);
 
   // Quem pode editar. A LP é pública: sem cookie de sessão isto é null sem
   // tocar o banco, então o visitante comum não paga consulta nenhuma. E este
-  // booleano não autoriza nada — a Server Action reconfere o papel no servidor.
+  // booleano não autoriza nada: a Server Action reconfere o papel no servidor.
   const session = await getSession();
   const podeEditar = session?.role === "GESTAO";
 
   // Ordem: abertura → condições → por que revender → por que escolher →
-  // perguntas → cadastro. As perguntas vêm ANTES do cadastro de propósito,
+  // perguntas → cadastro. As perguntas vêm antes do cadastro de propósito,
   // seguindo a referência do dono: responder a objeção antes de pedir 18 campos
   // converte melhor que pedir primeiro e explicar depois. É divergência da
   // ordem original da spec, registrada para emenda.
-  // `data-brand`: o gancho da identidade por marca. Vai AQUI e não no layout
+  // `data-brand`: o gancho da identidade por marca. Fica aqui e não no layout
   // porque o layout está acima de `[marca]` e não recebe o parâmetro. O slug
-  // já passou por `getBrandContent`, então só "okey" ou "lov-club" chegam —
+  // já passou por `getBrandContent`, então só "okey" ou "lov-club" chegam:
   // slug inválido virou 404 lá em cima.
   return (
     <div data-brand={params.marca}>

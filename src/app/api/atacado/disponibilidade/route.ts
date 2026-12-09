@@ -13,16 +13,16 @@ import { isWellFormedReferralCode } from "@/lib/wholesale-referral";
  * Quais horários o Comercial ainda tem livres, mês a mês. É o que pinta os
  * círculos do calendário no formulário público de candidatura.
  *
- * PORTA PÚBLICA, e por isso ela devolve QUANTIDADE, nunca conteúdo: dia,
+ * Porta pública, e por isso ela devolve quantidade, nunca conteúdo: dia,
  * horários livres e a cor. Nunca título de tarefa, nome de vendedora, nem
  * quantas candidatas já marcaram. Quem tem o link da LP passa a saber que
- * "quarta de manhã está cheio" — é exatamente o que um calendário de
+ * "quarta de manhã está cheio", que é exatamente o que um calendário de
  * agendamento existe para contar, e é todo o vazamento que ela permite.
  *
- * `?r=<código>` escolhe DE QUEM é a agenda: com código válido, da vendedora
+ * `?r=<código>` escolhe de quem é a agenda: com código válido, da vendedora
  * que mandou o link; sem ele, a união da equipe. Mesma divisão de
- * `resolveReferral`, pelo mesmo motivo — no link geral a dona só é sorteada
- * no envio, então aqui ainda não há uma agenda só para consultar.
+ * `resolveReferral`, pelo mesmo motivo: no link geral a dona só é sorteada no
+ * envio, então aqui ainda não há uma agenda só para consultar.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,15 +66,15 @@ export async function GET(req: Request): Promise<Response> {
         : undefined;
     const sellerIds = dona ? [dona.id] : equipe.map((v) => v.id);
 
-    // A MESMA grade do Cronograma e da Agenda de Tarefas (`diasDaVisao`):
+    // É a mesma grade do Cronograma e da Agenda de Tarefas (`diasDaVisao`):
     // inclui os dias vizinhos que completam a primeira e a última semana, e é
     // por isso que o calendário do formulário não precisa de grade própria.
     const dias = diasDaVisao("mes", ancora);
     const disponiveis = await disponibilidadeNoPeriodo(sellerIds, dias);
 
-    // DIA QUE JÁ PASSOU NÃO SE OFERECE. A agenda dele pode estar vazia e sairia
+    // Dia que já passou não se oferece. A agenda dele pode estar vazia e sairia
     // verde; `validarApresentacao` recusaria no envio, depois de a lojista
-    // escolher. Sai como "fechado", que é como o sábado — cinza, sem clique.
+    // escolher. Sai como "fechado", que é como o sábado: cinza, sem clique.
     const resposta = disponiveis.map((d) =>
       d.chave < hoje ? { ...d, livres: [], total: 0, estado: "fechado" as const } : d,
     );

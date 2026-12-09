@@ -1,20 +1,19 @@
 import { z } from "@/lib/zod";
 
-// APAGAR UM CAMPO É ESCREVER `null`, e não `undefined`.
+// Apagar campo aqui é escrever null. Nunca undefined.
 //
-// O resultado destes schemas vai direto ao `prisma.dailyTask.update`, onde
-// `undefined` significa NÃO MEXE NESTA COLUNA. Com o vazio virando `undefined`,
-// apagar o horário e clicar em Salvar fechava o modal sem erro e o valor antigo
-// voltava no refresh — a tela afirmando um salvamento que não houve. E com o
-// vazio virando `""` (o caso de categoria e observações até 07/12/2026) a coluna
-// guardava string vazia em vez de nulo, que a tela mostra igual e as consultas
-// não.
+// Isto vai direto pro prisma.dailyTask.update, e lá undefined quer dizer "não
+// encosta nessa coluna". Enquanto o vazio virava undefined, apagar o horário e
+// clicar em Salvar fechava o modal todo contente e o valor antigo voltava no
+// refresh. A tela mentindo que salvou. Depois a categoria e as observações
+// passaram a virar "" em vez de null, que é pior do jeito mais chato possível:
+// a tela mostra igual, as consultas não.
 //
-// `undefined` continua valendo para a coluna que o cliente NÃO MANDOU, e é dela
-// que o veto do card censurado depende. As duas convivem; a diferença é
-// invisível na tela e está presa em `scripts/checks/task-validation.ts`.
+// O undefined continua sendo o certo pra coluna que o cliente nem mandou:
+// disso que o veto do card censurado vive. Os dois convivem, a diferença é
+// invisível na tela, e quem segura é scripts/checks/task-validation.ts.
 
-// Horario no formato "HH:MM" (24h). Opcional (a vendedora pode deixar vazio).
+// Hora em "HH:MM", 24h. Pode ficar vazio.
 const horaOpcional = z
   .string()
   .trim()
@@ -24,13 +23,14 @@ const horaOpcional = z
 
 export const TASK_STATUSES = ["A_FAZER", "FAZENDO", "CONCLUIDA"] as const;
 
-// O DIA da tarefa, "AAAA-MM-DD". Obrigatório desde que o quadro virou
-// calendário: tarefa sem dia não tem célula onde aparecer, e some da tela sem
-// erro nenhum. A action converte para meia-noite no fuso do negócio.
+// O dia da tarefa, "AAAA-MM-DD". Virou obrigatório quando o quadro virou
+// calendário, por um motivo bem direto: tarefa sem dia não tem célula onde
+// morar, então ela simplesmente some da tela e ninguém reclama. A action
+// converte pra meia-noite no fuso do negócio.
 //
-// O regex confere a FORMA; o calendário do dia 31 de fevereiro ainda passaria
-// por aqui, e quem o recusa é `diaValido` na action — lá existe a conversão
-// que sabe dizer se a data existe de verdade.
+// Este regex só olha a forma. "2026-02-31" passa lisinho por aqui. Quem recusa
+// é o diaValido na action, que tem a conversão capaz de dizer se a data existe
+// neste universo.
 const diaObrigatorio = z
   .string()
   .trim()
@@ -41,8 +41,9 @@ export const createTaskSchema = z.object({
   scheduledOn: diaObrigatorio,
   startTime: horaOpcional,
   endTime: horaOpcional,
-  // O `transform` vem DEPOIS do `max` para o texto longo ainda dar erro, e
-  // cobre o campo só com espaços — que a pessoa também digitou querendo apagar.
+  // O transform vem depois do max de propósito, senão o texto gigante virava
+  // null antes de alguém medir e passava calado. Pega também o campo só com
+  // espaços, que é alguém apagando sem apagar direito.
   category: z.string().trim().max(60, "Categoria muito longa.")
     .transform((v) => (v === "" ? null : v)).optional(),
   notes: z.string().trim().max(1000, "Observações muito longas.")
@@ -51,13 +52,16 @@ export const createTaskSchema = z.object({
 
 export const updateTaskSchema = createTaskSchema.extend({
   id: z.string().min(1, "ID obrigatório."),
-  // A DICA DE CENSURA, e o único campo que o servidor aceita do cliente sem
-  // conferir — porque ela só ACRESCENTA veto, nunca o remove. Ela diz "o
-  // formulário que gerou este payload foi semeado com o texto censurado", e
-  // fecha a janela em que a Gestão move a vendedora para Atacado enquanto ela
-  // tem o card aberto: sem a dica, o veto do servidor olha o estado de AGORA,
-  // concluiria que ela pode escrever e gravaria o título neutro por cima do
-  // nome da lojista. Cliente hostil mandando `true` só perde a própria edição.
+  // A dica de censura. É o único campo que eu aceito do cliente sem conferir,
+  // e só porque ela anda numa direção só: acrescenta veto, nunca tira. Ela
+  // diz "o formulário que gerou isto nasceu já censurado".
+  //
+  // Serve pra fechar uma janelinha: a Gestão move a vendedora pro Atacado
+  // enquanto ela está com o card aberto. Sem a dica, o veto do servidor olha o
+  // estado de agora, conclui que ela pode escrever, e grava o título neutro
+  // por cima do nome da lojista. Com a dica, o payload leva a verdade de
+  // quando nasceu. E cliente mal-intencionado mandando true só sabotou a
+  // própria edição, o que é problema dele.
   censurado: z.boolean().optional(),
 });
 

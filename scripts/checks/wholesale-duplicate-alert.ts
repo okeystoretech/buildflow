@@ -1,9 +1,9 @@
 // Checagem do filtro que encontra cadastro repetido (decisão 9).
 // Rodar com: npx tsx scripts/checks/wholesale-duplicate-alert.ts
 //
-// O que está em jogo: este filtro é o que faz um alerta de fraude aparecer
-// para OUTRA vendedora. Se ele procurar só a grafia recebida, o CNPJ pontuado
-// e o telefone sem o nono dígito escapam — e o alerta nunca dispara, calado.
+// Este filtro é o que faz um alerta de fraude aparecer para outra vendedora.
+// Se ele procurar só a grafia recebida, o CNPJ pontuado e o telefone sem o
+// nono dígito escapam, e o alerta nunca dispara, calado.
 import { buildDuplicateWhere, classifyDuplicateMatch } from "../../src/lib/wholesale-queries";
 
 let falhas = 0;
@@ -63,9 +63,9 @@ check(
   false,
 );
 
-// Sem NENHUMA chave utilizável o filtro não pode casar com lead algum. Não
+// Sem chave utilizável nenhuma o filtro não pode casar com lead algum. Não
 // depende de `OR: []` (semântica de array vazio do Prisma): o filtro é uma
-// contradição lógica — o id é, ao mesmo tempo, igual e diferente do lead atual.
+// contradição lógica, o id é ao mesmo tempo igual e diferente do lead atual.
 const semNada = buildDuplicateWhere("lead-atual", "", "");
 check(
   "sem CNPJ nem telefone, não há OR (nada de array vazio)",
@@ -101,7 +101,7 @@ check(
   classifyDuplicateMatch({ cnpjDigits: cnpjA, phoneKeys: fonesA, candidate: { cnpj: "11444777000161", phone: "1188887777" } }),
   "telefone",
 );
-// O DEFEITO que esta correcao fecha: CNPJ vazio nos dois lados nao e casamento
+// O defeito que esta correcao fecha: CNPJ vazio nos dois lados nao e casamento
 // de CNPJ, porque a consulta nem procurou por ele.
 check(
   "CNPJ vazio nos dois lados nao vira casamento de CNPJ",
