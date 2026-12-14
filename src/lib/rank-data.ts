@@ -414,17 +414,38 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
   // que garante que as duas somas não divirjam quando o critério mudar.
   const campaignsRaw = await prisma.campaign.findMany({
     where: { active: true },
-    include: {
-      orders: {
-        // Mesma janela do rank geral, aplicada na query e nao so no `noMes`
-        // abaixo: sem isso a consulta traz o historico inteiro da campanha.
-        where: { ...FATURADO_WHERE, createdAt: { gte: inicioMes, lt: fimMes } },
-        include: { seller: true, campaignItems: true },
-      },
-      goals: { where: { month, year }, include: { user: true } },
-    },
+    include: { goals: { where: { month, year }, include: { user: true } } },
     orderBy: { name: "asc" },
   });
+
+  // Os pedidos de campanha do mes, numa consulta so, agrupados por campanha
+  // aqui dentro.
+  //
+  // Por que nao pela relacao `Campaign.orders`, que seria mais curto: aquela
+  // relacao e `Order.campaignId`, o par legado, que guarda a campanha do
+  // PRIMEIRO item e so ela. Num pedido que mistura campanhas, as demais nunca
+  // enxergam o pedido. Contar as pecas certas com a consulta errada nao
+  // resolveria nada: a campanha do primeiro item pararia de inflar, e as
+  // outras, em vez de receberem as suas pecas de volta, ficariam sem elas —
+  // o total do painel encurtaria no lugar de fechar.
+  const pedidosDeCampanha = await prisma.order.findMany({
+    // Mesma janela e mesmo criterio de venda confirmada do rank geral.
+    where: {
+      ...FATURADO_WHERE,
+      createdAt: { gte: inicioMes, lt: fimMes },
+      OR: [{ campaignId: { not: null } }, { campaignItems: { some: {} } }],
+    },
+    include: { seller: true, campaignItems: true },
+  });
+
+  // Os pedidos que contam para UMA campanha: os que tem item dela, mais os
+  // legados (sem item nenhum gravado) carimbados com ela no par antigo.
+  const pedidosDa = (campaignId: string) =>
+    pedidosDeCampanha.filter((o) =>
+      o.campaignItems.length
+        ? o.campaignItems.some((it) => it.campaignId === campaignId)
+        : o.campaignId === campaignId,
+    );
 
   // Filtra pedidos da campanha pelo mes selecionado (mesma janela do rank).
   const noMes = (dt: Date | string) => {
@@ -433,7 +454,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
   };
 
   const campaigns: CampaignData[] = campaignsRaw.map((c) => {
-    const ordersMes = c.orders.filter((o: any) => noMes(o.createdAt));
+    const ordersMes = pedidosDa(c.id).filter((o: any) => noMes(o.createdAt));
     return {
       id: c.id,
       name: c.name,
@@ -441,7 +462,16 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       // `pecasDaCampanha` em campaign-items.ts.
       volume: ordersMes.reduce((a: number, o: any) => a + pecasDaCampanha(o, c.id), 0),
       // Receita da campanha também sem frete (mesma regra do ranking).
-      receita: ordersMes.reduce((a: number, o: any) => a + Number(o.orderValue), 0),
+      //
+      // Continua rateada pelo par legado, e de propósito: `orderValue` é o
+      // valor do pedido INTEIRO, não o da campanha. Num pedido misto, somá-lo
+      // em cada campanha que tem item nele contaria a mesma receita duas
+      // vezes e o total do painel passaria a ser maior do que a loja vendeu.
+      // Atribuí-lo uma vez só, a campanha do primeiro item, é o que a tela já
+      // fazia; trocar isso é decidir um rateio de receita que ninguém definiu.
+      receita: ordersMes
+        .filter((o: any) => o.campaignId === c.id)
+        .reduce((a: number, o: any) => a + Number(o.orderValue), 0),
     };
   });
 
@@ -456,7 +486,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       porVend.set(g.userId, cur);
     }
     // soma pedidos vinculados a campanha, apenas os do mes selecionado
-    for (const o of c.orders) {
+    for (const o of pedidosDa(c.id)) {
       if (!noMes(o.createdAt)) continue;
       const cur = porVend.get(o.sellerId) ?? { nome: o.seller.name, scope: o.seller.salesModel ?? null, meta: 0, qtd: 0, valor: 0, premiacao: 0 };
       // Só as peças DESTA campanha. Com o `itemCount` do pedido aqui, uma
