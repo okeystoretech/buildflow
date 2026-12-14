@@ -9,6 +9,7 @@
 import {
   normalizeCampaignItem,
   aggregateCampaignFields,
+  pecasDaCampanha,
   sumCampaignValue,
   campaignItemAuditNote,
   MAX_REFERENCE_LENGTH,
@@ -156,6 +157,45 @@ check(
   campaignItemAuditNote("update", { ...item, campaignName: "Outubro" }, item),
   "Item de campanha editado (REF-102): campanha Setembro -> Outubro",
 );
+
+// --- pecasDaCampanha: o recorte por campanha dentro de um pedido ---
+// Esta e a conta que o Dashboard errava. `itemCount` soma os itens de TODAS as
+// campanhas do pedido e o pedido e carimbado com a campanha do primeiro item,
+// entao a campanha do primeiro item recebia as pecas das outras e as outras
+// ficavam sem elas. O Relatorio de Campanha, que sempre contou item a item,
+// discordava do painel na mesma venda.
+const pedidoMisto = {
+  itemCount: 67, // o que o par legado grava: 42 + 25, de duas campanhas
+  campaignItems: [
+    { campaignId: "pg30", quantity: 40 },
+    { campaignId: "outra", quantity: 25 },
+    { campaignId: "pg30", quantity: 2 },
+  ],
+};
+check("pedido misto conta so as pecas da campanha pedida", pecasDaCampanha(pedidoMisto, "pg30"), 42);
+check("pedido misto nao esconde as pecas da outra campanha", pecasDaCampanha(pedidoMisto, "outra"), 25);
+// A soma por campanha tem de fechar com o itemCount: nenhuma peca pode sumir
+// nem ser contada duas vezes quando o painel soma todas as campanhas.
+check(
+  "a soma das campanhas fecha com o itemCount",
+  pecasDaCampanha(pedidoMisto, "pg30") + pecasDaCampanha(pedidoMisto, "outra"),
+  pedidoMisto.itemCount,
+);
+check(
+  "campanha sem item no pedido nao herda peca alheia",
+  pecasDaCampanha(pedidoMisto, "terceira"),
+  0,
+);
+check(
+  "pedido de uma campanha so bate com o itemCount",
+  pecasDaCampanha({ itemCount: 5, campaignItems: [{ campaignId: "pg30", quantity: 5 }] }, "pg30"),
+  5,
+);
+// Pedido antigo, anterior aos CampaignItem: o itemCount e a unica fonte que
+// existe, e ali nao ha mistura possivel.
+check("pedido legado sem itens cai no itemCount", pecasDaCampanha({ itemCount: 9 }, "pg30"), 9);
+check("pedido legado com lista vazia cai no itemCount", pecasDaCampanha({ itemCount: 9, campaignItems: [] }, "pg30"), 9);
+check("pedido sem campanha nenhuma conta zero", pecasDaCampanha({ itemCount: null, campaignItems: [] }, "pg30"), 0);
 
 if (falhas > 0) {
   console.log(`

@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { premiacaoDoItem } from "@/lib/campaign-commission";
+import { pecasDaCampanha } from "@/lib/campaign-items";
 import { janelaDoMes, janelaDaSemana, corteLegado, instanteNoFuso } from "@/lib/rank-window";
 import { computeRealizado, vendidoDoVendedor, selectCampaignRows, selectSellerRows } from "@/lib/rank-math";
 import type { SelectSellerRow } from "@/lib/rank-math";
@@ -436,7 +437,9 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
     return {
       id: c.id,
       name: c.name,
-      volume: ordersMes.reduce((a: number, o: any) => a + (o.itemCount ?? 0), 0),
+      // Peças DESTA campanha, não o `itemCount` do pedido: ver
+      // `pecasDaCampanha` em campaign-items.ts.
+      volume: ordersMes.reduce((a: number, o: any) => a + pecasDaCampanha(o, c.id), 0),
       // Receita da campanha também sem frete (mesma regra do ranking).
       receita: ordersMes.reduce((a: number, o: any) => a + Number(o.orderValue), 0),
     };
@@ -456,7 +459,10 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
     for (const o of c.orders) {
       if (!noMes(o.createdAt)) continue;
       const cur = porVend.get(o.sellerId) ?? { nome: o.seller.name, scope: o.seller.salesModel ?? null, meta: 0, qtd: 0, valor: 0, premiacao: 0 };
-      const qtdPedido = o.itemCount ?? 0;
+      // Só as peças DESTA campanha. Com o `itemCount` do pedido aqui, uma
+      // venda que misturasse campanhas batia a meta desta com peça alheia e
+      // pagava a premiação na campanha errada. Ver `pecasDaCampanha`.
+      const qtdPedido = pecasDaCampanha(o, c.id);
       cur.qtd += qtdPedido;
       // Premiação do pedido = peças × R$ 5,00, sem qualquer variação.
       cur.premiacao += premiacaoDoItem(qtdPedido);

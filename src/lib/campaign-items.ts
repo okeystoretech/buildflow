@@ -112,6 +112,34 @@ export function aggregateCampaignFields(
   };
 }
 
+/**
+ * Peças de UMA campanha dentro de um pedido.
+ *
+ * `Order.itemCount` não serve para isso, e é a armadilha que esta função
+ * existe para fechar: ele é a soma das quantidades de TODOS os itens do
+ * pedido, de qualquer campanha (ver `aggregateCampaignFields` acima), enquanto
+ * o pedido é carimbado com a campanha do PRIMEIRO item. Num pedido que mistura
+ * campanhas, somar `itemCount` credita as peças das outras à campanha do
+ * primeiro item: o Dashboard mostrava 67 peças onde o Relatório de Campanha,
+ * que conta item a item, mostrava 42 — e as outras 25 sumiam das campanhas a
+ * que pertenciam. Pior, na MESMA linha do painel: a coluna "Valor" já filtrava
+ * por campanha, então a quantidade era de um recorte e o valor de outro.
+ *
+ * Pedido antigo, sem nenhum `CampaignItem` gravado, cai no `itemCount`: ali
+ * ele é a única fonte que existe, e ali não há mistura possível (o par legado
+ * comporta uma campanha só).
+ */
+export function pecasDaCampanha(
+  order: { itemCount?: number | null; campaignItems?: { campaignId: string; quantity: number }[] | null },
+  campaignId: string,
+): number {
+  const todos = order.campaignItems ?? [];
+  if (todos.length === 0) return order.itemCount ?? 0;
+  return todos
+    .filter((it) => it.campaignId === campaignId)
+    .reduce((a, it) => a + it.quantity, 0);
+}
+
 /** Soma dos valores dos itens, em reais (o que o Rank exibe como "Valor"). */
 export function sumCampaignValue(items: { value: number }[]): number {
   return fromCents(items.reduce((a, it) => a + toCents(it.value), 0));
