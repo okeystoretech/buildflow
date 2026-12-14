@@ -10,6 +10,7 @@ import {
   normalizeCampaignItem,
   aggregateCampaignFields,
   pecasDaCampanha,
+  pedidosDaCampanha,
   sumCampaignValue,
   campaignItemAuditNote,
   MAX_REFERENCE_LENGTH,
@@ -196,6 +197,41 @@ check(
 check("pedido legado sem itens cai no itemCount", pecasDaCampanha({ itemCount: 9 }, "pg30"), 9);
 check("pedido legado com lista vazia cai no itemCount", pecasDaCampanha({ itemCount: 9, campaignItems: [] }, "pg30"), 9);
 check("pedido sem campanha nenhuma conta zero", pecasDaCampanha({ itemCount: null, campaignItems: [] }, "pg30"), 0);
+
+// --- pedidosDaCampanha: QUAIS pedidos entram na campanha ---
+// A armadilha gemea, e a mais silenciosa. Contar as pecas certas nao adianta se
+// a campanha nem enxerga o pedido: o painel buscava pela relacao
+// Campaign.orders, que e o Order.campaignId, e so a campanha do PRIMEIRO item
+// via o pedido misto. Corrigir so a contagem fez a peca sumir em vez de ficar
+// no lugar errado — pior, porque some sem contradizer nenhuma outra tela.
+const misto = {
+  id: "misto",
+  campaignId: "pg30", // o carimbo: campanha do primeiro item
+  campaignItems: [{ campaignId: "pg30" }, { campaignId: "outra" }, { campaignId: "pg30" }],
+};
+const soPg30 = { id: "soPg30", campaignId: "pg30", campaignItems: [{ campaignId: "pg30" }] };
+const legado = { id: "legado", campaignId: "pg30", campaignItems: [] };
+const semCampanha = { id: "semCampanha", campaignId: null, campaignItems: [] };
+const universo = [misto, soPg30, legado, semCampanha];
+
+const ids = (campaignId: string) => pedidosDaCampanha(universo, campaignId).map((o) => o.id);
+
+check("a campanha do carimbo pega o pedido misto", ids("pg30"), ["misto", "soPg30", "legado"]);
+// O assert que faltava: antes, este dava [] e as pecas da OUTRA sumiam.
+check("a campanha SEM o carimbo tambem pega o pedido misto", ids("outra"), ["misto"]);
+check("campanha sem item nenhum no mes nao pega nada", ids("terceira"), []);
+// Pedido legado: o carimbo e a unica fonte, e so responde por quem carimbou.
+check("o legado entra pelo carimbo", pedidosDaCampanha([legado], "pg30").map((o) => o.id), ["legado"]);
+check("o legado nao entra em outra campanha", pedidosDaCampanha([legado], "outra"), []);
+// Pedido COM itens ignora o carimbo: se o carimbo apontasse para uma campanha
+// sem item no pedido (dado torto), seguir o carimbo creditaria peca zero a ela
+// e esconderia as peças de quem as tem.
+check(
+  "pedido com itens ignora o carimbo divergente",
+  pedidosDaCampanha([{ id: "torto", campaignId: "pg30", campaignItems: [{ campaignId: "outra" }] }], "pg30"),
+  [],
+);
+check("pedido fora de campanha nao entra em nenhuma", ids("pg30").includes("semCampanha"), false);
 
 if (falhas > 0) {
   console.log(`

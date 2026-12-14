@@ -140,6 +140,37 @@ export function pecasDaCampanha(
     .reduce((a, it) => a + it.quantity, 0);
 }
 
+/**
+ * Os pedidos que contam para UMA campanha.
+ *
+ * A regra: entra quem tem item dela. O pedido legado — nenhum `CampaignItem`
+ * gravado — entra pelo carimbo do par antigo, que ali é a única fonte que
+ * existe.
+ *
+ * Esta função existe porque agrupar pelo carimbo é a armadilha gêmea da de
+ * `pecasDaCampanha`, e mais silenciosa. O painel buscava os pedidos pela
+ * relação `Campaign.orders`, que é o `Order.campaignId`: num pedido misto, as
+ * campanhas que não são a do PRIMEIRO item nunca enxergam o pedido. Contar as
+ * peças certas com esse agrupamento é pior do que o bug original — a campanha
+ * do primeiro item para de inflar, e as outras, em vez de receberem as suas
+ * peças de volta, ficam sem elas. A peça não fica no lugar errado: some. E
+ * some sem contradizer nenhuma outra tela, que é o que torna isso difícil de
+ * notar.
+ *
+ * Mantida aqui, pura, pelo mesmo motivo de `pecasDaCampanha`: é regra de
+ * rateio, não de consulta, e o check a exercita sem banco.
+ */
+export function pedidosDaCampanha<T extends {
+  campaignId: string | null;
+  campaignItems: { campaignId: string }[];
+}>(pedidos: T[], campaignId: string): T[] {
+  return pedidos.filter((o) =>
+    o.campaignItems.length
+      ? o.campaignItems.some((it) => it.campaignId === campaignId)
+      : o.campaignId === campaignId,
+  );
+}
+
 /** Soma dos valores dos itens, em reais (o que o Rank exibe como "Valor"). */
 export function sumCampaignValue(items: { value: number }[]): number {
   return fromCents(items.reduce((a, it) => a + toCents(it.value), 0));

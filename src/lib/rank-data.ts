@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { premiacaoDoItem } from "@/lib/campaign-commission";
-import { pecasDaCampanha } from "@/lib/campaign-items";
+import { pecasDaCampanha, pedidosDaCampanha } from "@/lib/campaign-items";
 import { janelaDoMes, janelaDaSemana, corteLegado, instanteNoFuso } from "@/lib/rank-window";
 import { computeRealizado, vendidoDoVendedor, selectCampaignRows, selectSellerRows } from "@/lib/rank-math";
 import type { SelectSellerRow } from "@/lib/rank-math";
@@ -418,17 +418,15 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
     orderBy: { name: "asc" },
   });
 
-  // Os pedidos de campanha do mes, numa consulta so, agrupados por campanha
-  // aqui dentro.
+  // Os pedidos de campanha do mes, numa consulta so. O rateio por campanha e
+  // feito em memoria, por `pedidosDaCampanha`, e NAO pela relacao
+  // `Campaign.orders`: aquela relacao e o par legado `Order.campaignId`, que
+  // enxerga uma campanha por pedido. O porque de agrupar assim esta na propria
+  // funcao, em campaign-items.ts, junto com o estrago de agrupar errado.
   //
-  // Por que nao pela relacao `Campaign.orders`, que seria mais curto: aquela
-  // relacao e `Order.campaignId`, o par legado, que guarda a campanha do
-  // PRIMEIRO item e so ela. Num pedido que mistura campanhas, as demais nunca
-  // enxergam o pedido. Contar as pecas certas com a consulta errada nao
-  // resolveria nada: a campanha do primeiro item pararia de inflar, e as
-  // outras, em vez de receberem as suas pecas de volta, ficariam sem elas —
-  // o total do painel encurtaria no lugar de fechar.
-  const pedidosDeCampanha = await prisma.order.findMany({
+  // O `OR` so evita arrastar o mes inteiro de pedidos sem campanha nenhuma: o
+  // pedido com item entra pelos itens, e o legado, pelo carimbo.
+  const pedidosDeCampanhaDoMes = await prisma.order.findMany({
     // Mesma janela e mesmo criterio de venda confirmada do rank geral.
     where: {
       ...FATURADO_WHERE,
@@ -438,15 +436,6 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
     include: { seller: true, campaignItems: true },
   });
 
-  // Os pedidos que contam para UMA campanha: os que tem item dela, mais os
-  // legados (sem item nenhum gravado) carimbados com ela no par antigo.
-  const pedidosDa = (campaignId: string) =>
-    pedidosDeCampanha.filter((o) =>
-      o.campaignItems.length
-        ? o.campaignItems.some((it) => it.campaignId === campaignId)
-        : o.campaignId === campaignId,
-    );
-
   // Filtra pedidos da campanha pelo mes selecionado (mesma janela do rank).
   const noMes = (dt: Date | string) => {
     const d = new Date(dt);
@@ -454,7 +443,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
   };
 
   const campaigns: CampaignData[] = campaignsRaw.map((c) => {
-    const ordersMes = pedidosDa(c.id).filter((o: any) => noMes(o.createdAt));
+    const ordersMes = pedidosDaCampanha(pedidosDeCampanhaDoMes, c.id).filter((o: any) => noMes(o.createdAt));
     return {
       id: c.id,
       name: c.name,
@@ -486,7 +475,7 @@ export async function computeRankData(period?: RankPeriod): Promise<RankData> {
       porVend.set(g.userId, cur);
     }
     // soma pedidos vinculados a campanha, apenas os do mes selecionado
-    for (const o of pedidosDa(c.id)) {
+    for (const o of pedidosDaCampanha(pedidosDeCampanhaDoMes, c.id)) {
       if (!noMes(o.createdAt)) continue;
       const cur = porVend.get(o.sellerId) ?? { nome: o.seller.name, scope: o.seller.salesModel ?? null, meta: 0, qtd: 0, valor: 0, premiacao: 0 };
       // Só as peças DESTA campanha. Com o `itemCount` do pedido aqui, uma
