@@ -40,7 +40,7 @@ const PLATAFORMA: Record<string, string> = {
   YOUTUBE: "YouTube",
 };
 
-const MARCA: Record<string, string> = { OKEY: "OKEY", LOV_CLUB: "Lov Club" };
+const MARCA: Record<string, string> = { OKEY: "OKEY", LOV_CLUB: "Lov Club", DELIANE: "Deliane" };
 
 const rotulo = (mapa: Record<string, string>, chave: string | null) =>
   chave ? (mapa[chave] ?? chave) : "";
@@ -258,14 +258,84 @@ export const CORES_DE_MARCA: Record<string, { fundo: string; borda: string; text
   LOV_CLUB: { fundo: "#f8b4c4", borda: "#e895a8", texto: "#4a1420" },
 };
 
-/** A paleta da marca, ou `null`: marca nova do Connect cai no card neutro. */
-export function corDeMarca(brand: string | null): { fundo: string; borda: string; texto: string } | null {
-  return (brand && CORES_DE_MARCA[brand]) || null;
+/**
+ * A marca escolhe a própria cor quando não tem paleta fixa — hoje, só a
+ * Deliane.
+ *
+ * Num lugar só porque três leem: o formulário, para saber se mostra a barra de
+ * bolinhas; `camposNormalizados`, para saber se guarda ou apaga a cor; e o
+ * card. Três cópias de `brand === "DELIANE"` divergiriam na quarta marca, e o
+ * sintoma seria uma cor guardada que a tela nunca mostra.
+ */
+export const escolheCor = (brand: string | null): boolean => !!brand && !CORES_DE_MARCA[brand];
+
+/**
+ * Duas cores `#rrggbb` misturadas em sRGB. `parte` é quanto entra de `b`.
+ *
+ * Em JavaScript e não em `color-mix` do CSS: o resultado precisa ser um
+ * hexadecimal CONCRETO para o script de conferência poder medir o contraste
+ * dele. Um `color-mix` só existe depois que o navegador resolve, e aí ninguém
+ * mede nada.
+ */
+function misturar(a: string, b: string, parte: number): string {
+  const canais = (h: string) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
+  const fim = canais(b);
+  return `#${canais(a)
+    .map((v, i) => Math.round(v + (fim[i] - v) * parte).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/** Só `#rrggbb`. A cor vem do banco, que é de fora do formulário. */
+const HEXADECIMAL = /^#[0-9a-f]{6}$/i;
+
+/**
+ * A cor escolhida virando paleta de card: fundo pálido, borda um tom acima,
+ * tinta escura do mesmo matiz.
+ *
+ * PÁLIDA E OPACA, como as duas do Connect, e não a cor cheia: o card carrega
+ * selos brancos por cima (`bg-white/55` em `card-client`) e a tinta é herdada
+ * pelos filhos. Com o roxo cheio do REEL no fundo, o selo branco e o rótulo
+ * dentro dele somem um no outro. Opaca, e não translúcida, para o card ser o
+ * mesmo nos dois temas — que é a regra de `CORES_DE_MARCA`.
+ *
+ * As três proporções foram MEDIDAS, não escolhidas: 20% da cor no fundo, 40%
+ * na borda e 22% na tinta dão, nas sete cores de `CORES_ESCOLHIVEIS`, no
+ * mínimo 8,24:1 no card e 9,05:1 sob o selo branco. As duas marcas do Connect
+ * ficam em 8,72:1 e 9,78:1 — é essa a régua que esta receita tinha de alcançar.
+ *
+ * Valor fora do formato devolve `null`, e o card cai no neutro: a cor vem do
+ * banco, onde uma linha antiga ou editada à mão pode ter qualquer coisa, e
+ * `#NaNNaNNaN` num atributo `style` é um card sem fundo nenhum.
+ */
+export function paletaDaCor(cor: string): { fundo: string; borda: string; texto: string } | null {
+  if (!HEXADECIMAL.test(cor)) return null;
+  return {
+    fundo: misturar(cor, "#ffffff", 0.8),
+    borda: misturar(cor, "#ffffff", 0.6),
+    // O mesmo quase-preto dos selos sólidos (`TINTA_ESCURA`), para não existir
+    // um segundo "escuro da casa" com outro valor.
+    texto: misturar(cor, TINTA_ESCURA, 0.78),
+  };
+}
+
+/**
+ * A paleta da marca: a fixa do Connect, ou a escolhida na peça.
+ *
+ * `null` é o card neutro, e são três casos: peça sem marca, marca nova do
+ * Connect, e peça da Deliane em que ninguém escolheu cor — a escolha é
+ * opcional, como a própria marca.
+ */
+export function corDeMarca(
+  brand: string | null,
+  brandColor: string | null = null,
+): { fundo: string; borda: string; texto: string } | null {
+  if (!brand) return null;
+  return CORES_DE_MARCA[brand] ?? (brandColor ? paletaDaCor(brandColor) : null);
 }
 
 /** Classes do card sem marca. Com marca, quem pinta é `corDeMarca` por style. */
-export function corDoCard(brand: string | null): string {
-  return corDeMarca(brand) ? "" : "border-border bg-secondary/40";
+export function corDoCard(brand: string | null, brandColor: string | null = null): string {
+  return corDeMarca(brand, brandColor) ? "" : "border-border bg-secondary/40";
 }
 
 /**
@@ -577,6 +647,29 @@ export const CORES_DE_PLATAFORMA: Record<string, string> = {
 };
 
 /**
+ * As cores que a marca sem paleta fixa pode escolher: AS MESMAS DOS FORMATOS
+ * (pedido do dono, 15/12/2026).
+ *
+ * Lidas de `CORES_DE_FORMATO` e não copiadas: um segundo conjunto de sete
+ * hexadecimais divergiria na primeira vez que o Connect mudasse um formato, e
+ * o calendário passaria a ter dois roxos quase iguais.
+ *
+ * CADA UMA COM NOME, e é o que torna a barra usável: o seletor é uma bolinha
+ * sem rótulo, e um botão sem nome falado é mudo para quem usa leitor de tela.
+ * O nome é da COR e não do formato — "Reel" não diz nada sobre a marca de uma
+ * peça que é um carrossel.
+ */
+export const CORES_ESCOLHIVEIS: readonly { cor: string; nome: string }[] = [
+  { cor: CORES_DE_FORMATO.REEL, nome: "Roxo" },
+  { cor: CORES_DE_FORMATO.STORY, nome: "Ciano" },
+  { cor: CORES_DE_FORMATO.FEED, nome: "Verde" },
+  { cor: CORES_DE_FORMATO.CARROSSEL, nome: "Laranja" },
+  { cor: CORES_DE_FORMATO.LIVE, nome: "Vermelho" },
+  { cor: CORES_DE_FORMATO.LANCAMENTO, nome: "Azul" },
+  { cor: CORES_DE_FORMATO.OUTRO, nome: "Cinza" },
+];
+
+/**
  * A cor de cada etapa do funil, do Build.Connect valor por valor
  * (`src/lib/funnel.ts`, constante `FUNNEL`).
  *
@@ -720,6 +813,16 @@ function luminancia(hex: string): number {
 
 const contraste = (a: number, b: number) =>
   (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+/**
+ * O contraste WCAG entre duas cores `#rrggbb`.
+ *
+ * Exportado para o script de conferência MEDIR o que o comentário de
+ * `paletaDaCor` afirma. Sem isto, "no mínimo 8,24:1" é uma promessa que
+ * ninguém cobra, e a primeira cor nova na barra a quebraria em silêncio — num
+ * card que continua parecendo normal para quem enxerga bem.
+ */
+export const contrasteEntre = (a: string, b: string) => contraste(luminancia(a), luminancia(b));
 
 /**
  * A tinta de um selo sólido: branco ou quase-preto, o que ler melhor sobre a

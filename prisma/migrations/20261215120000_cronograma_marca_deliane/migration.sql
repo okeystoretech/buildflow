@@ -1,0 +1,14 @@
+-- "DELIANE": a terceira marca do Cronograma de Conteudo (pedido do dono,
+-- 15/12/2026).
+--
+-- SEM PALETA FIXA, ao contrario de OKEY e LOV_CLUB: as duas primeiras vieram
+-- do Build.Connect com o par fundo/tinta ja definido, e a Deliane nao existe
+-- la. A cor do card dela e escolhida peca a peca, na coluna "brandColor" que a
+-- migration seguinte cria.
+--
+-- Isolado em sua propria migration, como "COMPROU" e "PAGO" ja foram: no
+-- Postgres, ALTER TYPE ADD VALUE nao pode coexistir com o USO do novo valor na
+-- mesma transacao.
+--
+-- Nenhuma linha muda: nenhuma peca passa a DELIANE por esta migration.
+ALTER TYPE "ContentBrand" ADD VALUE IF NOT EXISTS 'DELIANE';

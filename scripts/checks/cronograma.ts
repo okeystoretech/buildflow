@@ -45,6 +45,10 @@ import {
   tintaSolida,
   CORES_DE_FORMATO,
   CORES_DE_PLATAFORMA,
+  CORES_ESCOLHIVEIS,
+  contrasteEntre,
+  escolheCor,
+  paletaDaCor,
   FUNIL_LEGENDA,
   funisDaQuery,
   filtrarPorFunil,
@@ -279,7 +283,7 @@ check("texto vazio devolve nulo", dataEHoraDaAtividade(""), null);
 // A lista do filtro sai do MAPA DE ROTULOS: duas listas divergiriam no dia em
 // que o Connect ganhasse uma terceira marca, e o sintoma seria um filtro
 // escondendo atividades sem avisar ninguem.
-check("o filtro oferece as marcas conhecidas", MARCAS, ["OKEY", "LOV_CLUB"]);
+check("o filtro oferece as marcas conhecidas", MARCAS, ["OKEY", "LOV_CLUB", "DELIANE"]);
 check("toda marca do filtro tem rotulo", MARCAS.every((m) => rotuloDeMarca(m) !== m || m === "OKEY"), true);
 
 check("marca ausente = todas", marcaDaQuery(undefined), null);
@@ -325,6 +329,51 @@ check("sem marca nao tem paleta", corDeMarca(null), null);
 check("card de marca nao traz classe de fundo", corDoCard("OKEY"), "");
 check("card sem marca usa o neutro do tema", corDoCard(null), "border-border bg-secondary/40");
 
+// --- A MARCA QUE ESCOLHE A PROPRIA COR (a Deliane) -------------------------
+// Ela nao veio do Connect, entao nao tem paleta de la para copiar: a cor do
+// card e escolhida peca a peca, na barra de bolinhas do formulario.
+check("OKEY tem paleta fixa, entao nao escolhe cor", escolheCor("OKEY"), false);
+check("LOV_CLUB tem paleta fixa, entao nao escolhe cor", escolheCor("LOV_CLUB"), false);
+check("DELIANE escolhe a propria cor", escolheCor("DELIANE"), true);
+check("sem marca nao escolhe cor", escolheCor(null), false);
+
+// AS MESMAS SETE CORES DOS FORMATOS, lidas de la e nao copiadas: um segundo
+// conjunto divergiria na primeira cor que o Connect mudasse, e o calendario
+// passaria a ter dois roxos quase iguais.
+check("a barra oferece as cores dos formatos", CORES_ESCOLHIVEIS.map((c) => c.cor), Object.values(CORES_DE_FORMATO));
+check("toda cor da barra tem nome falado", CORES_ESCOLHIVEIS.every((c) => c.nome.trim().length > 0), true);
+
+// CONTRASTE MEDIDO, e e esta a checagem que importa no bloco: as cores dos
+// formatos sao SATURADAS (o roxo do REEL e #8b5cf6), e o card precisa de fundo
+// PALIDO porque leva selos brancos por cima. A receita de `paletaDaCor` existe
+// para fazer essa conversao, e sem medida ninguem percebe quando ela quebra.
+//
+// So o fundo e conferido, nao o selo branco por cima dele: o veu branco
+// CLAREIA o fundo e a tinta e escura, entao o contraste sob o selo so pode ser
+// maior que este. Medido: 9,05:1 no pior caso, contra 8,24:1 aqui.
+for (const { cor, nome } of CORES_ESCOLHIVEIS) {
+  const paleta = paletaDaCor(cor);
+  check(`${nome}: a receita devolve paleta`, paleta !== null, true);
+  check(`${nome}: tinta legivel sobre o card`, (contrasteEntre(paleta!.fundo, paleta!.texto) >= 4.5), true);
+  check(`${nome}: borda se distingue do fundo`, paleta!.borda !== paleta!.fundo, true);
+}
+
+// A ESCOLHA E OPCIONAL, como a propria marca: sem cor, a peca da Deliane cai
+// no mesmo card neutro da marca desconhecida.
+check("DELIANE sem cor escolhida nao tem paleta", corDeMarca("DELIANE"), null);
+check("DELIANE sem cor escolhida usa o neutro do tema", corDoCard("DELIANE"), "border-border bg-secondary/40");
+check("DELIANE com cor escolhida pinta o card", corDeMarca("DELIANE", CORES_DE_FORMATO.FEED)?.fundo, "#d3f3df");
+check("DELIANE com cor escolhida nao traz classe de fundo", corDoCard("DELIANE", CORES_DE_FORMATO.FEED), "");
+// A PALETA DO CONNECT GANHA de qualquer cor guardada ao lado: a do amarelo da
+// OKEY e definida la, e uma cor residual nao pode repintar o card dela.
+check("a paleta fixa ganha da cor escolhida", corDeMarca("OKEY", CORES_DE_FORMATO.FEED)?.fundo, "#f0e6a8");
+
+// O VALOR VEM DO BANCO, que e de fora do formulario: linha antiga ou editada a
+// mao pode ter qualquer coisa, e `#NaNNaNNaN` num `style` e card sem fundo.
+check("cor fora do formato nao pinta nada", paletaDaCor("alert(1)"), null);
+check("cor sem # nao pinta nada", paletaDaCor("22c55e"), null);
+check("cor de tres digitos nao pinta nada", paletaDaCor("#fff"), null);
+
 /* ------------------------------------------- o formulário da atividade (escrita) */
 
 // Estas regras governam o que ENTRA no banco, e todas falham em silêncio: o
@@ -359,6 +408,22 @@ check("LANCAMENTO com line-up passa", aceita({ formats: ["LANCAMENTO"], lineUp: 
 check("descricao some quando OUTRO sai", camposNormalizados({ ...base, formats: ["REEL"], formatOther: "Podcast" }).formatOther, null);
 check("line-up some quando LANCAMENTO sai", camposNormalizados({ ...base, formats: ["REEL"], lineUp: 12 }).lineUp, null);
 check("descricao fica quando OUTRO esta marcado", camposNormalizados({ ...base, formats: ["OUTRO"], formatOther: "Podcast" }).formatOther, "Podcast");
+
+// A COR DA MARCA SEGUE A MESMA REGRA, e pelo mesmo motivo: trocar a Deliane
+// pela OKEY deixaria a cor antiga guardada, para repintar o card no dia em que
+// alguem voltasse para a Deliane — uma cor que ninguem escolheu naquela peca.
+check("a cor fica na marca que a escolhe", camposNormalizados({ ...base, brand: "DELIANE", brandColor: CORES_DE_FORMATO.FEED }).brandColor, CORES_DE_FORMATO.FEED);
+check("a cor some quando a marca passa a ter paleta fixa", camposNormalizados({ ...base, brand: "OKEY", brandColor: CORES_DE_FORMATO.FEED }).brandColor, null);
+check("a cor some quando a marca sai", camposNormalizados({ ...base, brandColor: CORES_DE_FORMATO.FEED }).brandColor, null);
+
+// SO AS SETE DA BARRA. O valor vai para um atributo `style` do card, e texto
+// livre aqui deixaria quem chama a action pintar o calendario com o que
+// quisesse — a comecar pela cor de fundo do tema, que faz o card sumir.
+check("cor da barra e aceita", aceita({ brand: "DELIANE", brandColor: CORES_DE_FORMATO.LIVE }), true);
+check("cor inventada e recusada", aceita({ brand: "DELIANE", brandColor: "#000000" }), false);
+check("cor que nao e cor e recusada", aceita({ brand: "DELIANE", brandColor: "transparent" }), false);
+check("a terceira marca e aceita", aceita({ brand: "DELIANE" }), true);
+check("marca inventada e recusada", aceita({ brand: "ADIDAS" as "OKEY" }), false);
 
 // AS LISTAS SAO CONJUNTOS: a mesma rede duas vezes contaria duas vezes no
 // funil e desenharia o selo repetido no card.

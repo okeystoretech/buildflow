@@ -2214,6 +2214,9 @@ enum ContentPlatform {
 enum ContentBrand {
   OKEY
   LOV_CLUB
+  /// Sem paleta fixa, ao contrário das duas acima: a cor da peça da Deliane é
+  /// escolhida no formulário (`brandColor`). Ver `escolheCor` em `lib/cronograma.ts`.
+  DELIANE
 }
 
 /// Uma peça de conteúdo CRIADA NO BUILD.FLOW.
@@ -2243,6 +2246,15 @@ model ContentPost {
   formats     ContentFormat[]   @default([])
   status      ContentStatus     @default(IDEIA)
   brand       ContentBrand?
+  /// Cor do card, em `#rrggbb`, para a marca que não tem paleta fixa (hoje, a
+  /// DELIANE). Nula nas outras: a paleta delas vem do Build.Connect, e guardar
+  /// uma cor ao lado criaria uma segunda verdade sobre o amarelo da OKEY.
+  ///
+  /// Texto e não enum: o conjunto de cores é o MESMO dos formatos e vive em
+  /// `lib/cronograma.ts` (`CORES_ESCOLHIVEIS`), que é quem a tela lê. Um enum
+  /// aqui seria uma terceira lista das mesmas sete cores, e ela divergiria.
+  /// Quem recusa valor de fora é o `atividadeSchema`.
+  brandColor  String?
   /// Redes sociais da peça. Lista vazia = atividade sem plataforma definida.
   platforms   ContentPlatform[] @default([])
   /// Descrição livre do formato quando OUTRO está entre os escolhidos.

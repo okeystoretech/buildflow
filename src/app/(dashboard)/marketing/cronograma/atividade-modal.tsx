@@ -20,8 +20,10 @@ import {
 import {
   CORES_DE_FORMATO,
   CORES_DE_FUNIL,
-  CORES_DE_MARCA,
   CORES_DE_PLATAFORMA,
+  CORES_ESCOLHIVEIS,
+  corDeMarca,
+  escolheCor,
   estiloDaCor,
   rotuloDeFormato,
   rotuloDeFunil,
@@ -160,6 +162,51 @@ function Caixa({
   );
 }
 
+/**
+ * UMA BOLINHA DE COR, para a marca que escolhe a sua.
+ *
+ * NÃO É UMA `Caixa` redonda. A `Caixa` é um chip com rótulo: escolhida, ela
+ * veste a cor e o texto diz qual opção é. Aqui a cor É a opção, não há texto
+ * nenhum, e o estado escolhido precisa aparecer POR FORA — pintar o fundo não
+ * serve, porque o fundo já é a resposta.
+ *
+ * Por isso o anel: `ring` fica fora da caixa do botão, então escolher uma cor
+ * não empurra as outras de lugar, como uma borda mais grossa empurraria.
+ *
+ * `nome` É O NOME DA COR, e não enfeite: um botão de 28 pixels sem texto é
+ * mudo no leitor de tela, e "botão, botão, botão" sete vezes não deixa
+ * ninguém escolher roxo.
+ */
+function Bolinha({
+  cor,
+  nome,
+  marcada,
+  onToggle,
+}: {
+  cor: string;
+  nome: string;
+  marcada: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={marcada}
+      aria-label={nome}
+      onClick={onToggle}
+      className={cn(
+        "h-7 w-7 shrink-0 rounded-full border border-black/20 transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        // O anel na TINTA DO TEMA e não na própria cor: sobre o cinza do
+        // "Outro" um anel cinza não se vê, e é justo a cor em que a pessoa
+        // mais precisa saber se acertou o clique.
+        marcada && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
+      )}
+      style={{ backgroundColor: cor }}
+    />
+  );
+}
+
 export function AtividadeModal({
   atividade,
   pessoas,
@@ -184,6 +231,7 @@ export function AtividadeModal({
   const [formatOther, setFormatOther] = useState(atividade?.formatOther ?? "");
   const [lineUp, setLineUp] = useState(atividade?.lineUp != null ? String(atividade.lineUp) : "");
   const [brand, setBrand] = useState(atividade?.brand ?? "");
+  const [brandColor, setBrandColor] = useState(atividade?.brandColor ?? "");
   const [platforms, setPlatforms] = useState<string[]>(atividade?.platforms ?? []);
   const [ownerId, setOwnerId] = useState(atividade?.ownerId ?? "");
   const [notes, setNotes] = useState(atividade?.notes ?? "");
@@ -213,6 +261,9 @@ export function AtividadeModal({
       formatOther: formats.includes("OUTRO") ? formatOther : undefined,
       lineUp: formats.includes("LANCAMENTO") && lineUp ? Number(lineUp) : undefined,
       brand: brand || undefined,
+      // Mesma regra dos condicionais de formato: só vai a cor da marca que a
+      // escolhe. O servidor limpa de novo, e é lá que a regra vale.
+      brandColor: escolheCor(brand) && brandColor ? brandColor : undefined,
       platforms,
       notes: notes || undefined,
       ownerId: ownerId || undefined,
@@ -338,28 +389,63 @@ export function AtividadeModal({
             marcada a desmarca. É uma escolha a menos para ler. */}
         <div className="space-y-1.5">
           <Label>Marca</Label>
-          <div className="grid grid-cols-2 gap-1.5">
-            {BRANDS.map((b) => (
-              <Caixa
-                key={b}
-                marcada={brand === b}
-                cor={CORES_DE_MARCA[b]?.fundo}
-                estiloEscolhido={
-                  CORES_DE_MARCA[b] && {
-                    backgroundColor: CORES_DE_MARCA[b].fundo,
-                    borderColor: CORES_DE_MARCA[b].borda,
-                    color: CORES_DE_MARCA[b].texto,
+          <div className="grid grid-cols-3 gap-1.5">
+            {BRANDS.map((b) => {
+              // A Deliane não tem paleta fixa: o chip dela veste a cor que a
+              // barra abaixo escolheu, para a prévia ser o card que vai sair.
+              const paleta = corDeMarca(b, brand === b ? brandColor : null);
+              return (
+                <Caixa
+                  key={b}
+                  marcada={brand === b}
+                  cor={paleta?.fundo}
+                  estiloEscolhido={
+                    paleta
+                      ? {
+                          backgroundColor: paleta.fundo,
+                          borderColor: paleta.borda,
+                          color: paleta.texto,
+                        }
+                      : undefined
                   }
-                }
-                ponto
-                className="h-10 w-full"
-                onToggle={() => setBrand(brand === b ? "" : b)}
-              >
-                {rotuloDeMarca(b)}
-              </Caixa>
-            ))}
+                  ponto
+                  className="h-10 w-full"
+                  onToggle={() => setBrand(brand === b ? "" : b)}
+                >
+                  {rotuloDeMarca(b)}
+                </Caixa>
+              );
+            })}
           </div>
         </div>
+
+        {/* A BARRA DE CORES, e ela só existe para a marca sem paleta fixa
+            (pedido do dono, 15/12/2026). Aparece ao escolher a Deliane e some
+            ao sair dela, como os campos de "Outro" e "Lançamento" — um seletor
+            de cor desabilitado ao lado da OKEY faria procurar o que mudar nele.
+
+            ESCOLHA ÚNICA E OPCIONAL: clicar na cor que já está escolhida a
+            desmarca, e sem cor o card sai neutro. É a mesma regra da marca. */}
+        {escolheCor(brand) && (
+          <div className="space-y-1.5">
+            <Label id="rotulo-cor-marca">Cor da marca</Label>
+            <div
+              role="radiogroup"
+              aria-labelledby="rotulo-cor-marca"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {CORES_ESCOLHIVEIS.map(({ cor, nome }) => (
+                <Bolinha
+                  key={cor}
+                  cor={cor}
+                  nome={nome}
+                  marcada={brandColor === cor}
+                  onToggle={() => setBrandColor(brandColor === cor ? "" : cor)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <Label>Formatos</Label>

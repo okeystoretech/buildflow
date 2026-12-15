@@ -92,7 +92,7 @@ export function CardDaAtividade({
   const [aberta, setAberta] = useState(false);
   const [editando, setEditando] = useState(false);
   const [noRoteiro, setNoRoteiro] = useState(false);
-  const marca = corDeMarca(atividade.brand);
+  const marca = corDeMarca(atividade.brand, atividade.brandColor);
   const formatos = seloDeFormatos(atividade.formats);
   const quando = dataEHoraDaAtividade(atividade.scheduledAt);
   // O selo sem cor própria (marca, responsável). No card de MARCA o fundo é
@@ -111,7 +111,7 @@ export function CardDaAtividade({
         onClick={() => setAberta(true)}
         className={cn(
           "w-full space-y-1 rounded-lg border p-2 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          corDoCard(atividade.brand),
+          corDoCard(atividade.brand, atividade.brandColor),
         )}
         // Card de marca: fundo, borda e TINTA saem juntos da paleta do
         // Connect. A tinta no elemento-pai e o que faz os filhos herdarem —

@@ -50,6 +50,8 @@ export interface Atividade {
      campos, de propósito (ver `integration/connect-cronograma.ts`). */
   formatOther: string | null;
   lineUp: number | null;
+  /** `#rrggbb` escolhido para a marca sem paleta fixa. Nulo = card neutro. */
+  brandColor: string | null;
   ownerId: string | null;
   script: string | null;
   scriptUpdatedAt: string | null;
@@ -105,6 +107,7 @@ export async function buscarAtividades(
         notes: true,
         formatOther: true,
         lineUp: true,
+        brandColor: true,
         ownerId: true,
         createdById: true,
         createdBy: { select: { name: true } },
@@ -134,6 +137,7 @@ export async function buscarAtividades(
     podeEditar: podeEditarAtividade(p.createdById, viewerId),
     formatOther: p.formatOther,
     lineUp: p.lineUp,
+    brandColor: p.brandColor,
     ownerId: p.ownerId,
     script: p.script,
     scriptUpdatedAt: p.scriptUpdatedAt?.toISOString() ?? null,
@@ -150,6 +154,9 @@ export async function buscarAtividades(
         podeEditar: false,
         formatOther: null,
         lineUp: null,
+        // O Connect só tem OKEY e Lov Club, e as duas têm paleta fixa: não há
+        // cor para ele mandar.
+        brandColor: null,
         ownerId: null,
         script: null,
         scriptUpdatedAt: null,

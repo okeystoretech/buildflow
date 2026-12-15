@@ -1,4 +1,7 @@
 import { z } from "@/lib/zod";
+// Igualmente puro (`lib/cronograma.ts` não importa nada), então as regras
+// continuam conferíveis por script.
+import { CORES_ESCOLHIVEIS, escolheCor } from "@/lib/cronograma";
 
 /**
  * O FORMULÁRIO DA PEÇA, em forma de regra. PURO: nada aqui vai ao banco nem à
@@ -30,7 +33,7 @@ export const FORMATOS = [
 ] as const;
 export const STATUS = ["IDEIA", "EM_PRODUCAO", "AGENDADO", "PUBLICADO"] as const;
 export const PLATAFORMAS = ["INSTAGRAM", "TIKTOK", "YOUTUBE"] as const;
-export const BRANDS = ["OKEY", "LOV_CLUB"] as const;
+export const BRANDS = ["OKEY", "LOV_CLUB", "DELIANE"] as const;
 
 export const atividadeSchema = z
   .object({
@@ -47,6 +50,18 @@ export const atividadeSchema = z
     lineUp: z.number().int().positive("Nº do line-up inválido.").max(999999).optional(),
     status: z.enum(STATUS).optional(),
     brand: z.enum(BRANDS).optional(),
+    /**
+     * Cor do card da marca que escolhe a sua (ver `escolheCor`). Opcional como
+     * a própria marca: sem ela, a peça cai no card neutro.
+     *
+     * UMA DAS SETE E NADA MAIS. O valor vai para um atributo `style` do card, e
+     * texto livre aqui deixaria quem chama a action pintar o calendário com o
+     * que quisesse — inclusive com a cor de fundo do tema, que esconde o card.
+     */
+    brandColor: z
+      .string()
+      .refine((v) => CORES_ESCOLHIVEIS.some((c) => c.cor === v), "Cor da marca inválida.")
+      .optional(),
     platforms: z.array(z.enum(PLATAFORMAS)).max(3).optional(),
     notes: z.string().trim().max(500, "Observação muito longa.").optional(),
     /** Responsável pela produção. Vazio = sem dono definido. */
@@ -75,7 +90,7 @@ export const atividadeSchema = z
 export type AtividadeInput = z.infer<typeof atividadeSchema>;
 
 /**
- * Listas sem duplicata e os dois campos condicionais limpos.
+ * Listas sem duplicata e os três campos condicionais limpos.
  *
  * LIMPAR É A PARTE QUE IMPORTA: sem isto, tirar OUTRO da seleção deixaria a
  * descrição antiga no banco, e ela voltaria a aparecer no dia em que alguém
@@ -88,6 +103,10 @@ export function camposNormalizados(data: AtividadeInput) {
     platforms: Array.from(new Set(data.platforms ?? [])),
     formatOther: data.formats.includes("OUTRO") ? (data.formatOther ?? null) : null,
     lineUp: data.formats.includes("LANCAMENTO") ? (data.lineUp ?? null) : null,
+    // Mesma limpeza, agora pela marca: trocar a Deliane pela OKEY deixaria a
+    // cor antiga guardada, e ela voltaria a pintar o card no dia em que alguém
+    // voltasse para a Deliane — uma cor que ninguém escolheu naquela peça.
+    brandColor: escolheCor(data.brand ?? null) ? (data.brandColor ?? null) : null,
   };
 }
 
